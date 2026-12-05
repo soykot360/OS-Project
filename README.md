@@ -2,14 +2,44 @@
 
 Ubuntu-র সাধারণ BIND 9 সার্ভিস দিয়ে `campus.test` চালাব। শিক্ষককে IP, alias, mail record আর DNSSEC দেখাব। পুরো ডেমো একটা Ubuntu 24.04 LTS PC বা Ubuntu VM-এই হবে। প্রথমবার প্যাকেজ ইনস্টলের জন্য ইন্টারনেট ও `sudo` লাগবে।
 
+## শুরু করার আগে
+
+Ubuntu 24.04 LTS PC বা VM-এ Terminal খোলো। নিচের স্ক্রিনশটগুলো নতুন Ubuntu 24.04 VM-এ এই গাইডের কমান্ড চালানোর সময় তোলা। Ubuntu সংস্করণ ও systemd দেখতে চালাও।
+
+```bash
+cat /etc/os-release
+ps -p 1 -o comm=
+```
+
+![Ubuntu 24.04 LTS সংস্করণ এবং systemd চালু থাকার আসল Terminal স্ক্রিনশট](docs/images/00-ubuntu.png)
+
 ## ১. Ubuntu-তে Git ও BIND ইনস্টল করো
 
-Ubuntu-তে Terminal খুলে চালাও।
+প্রথমে প্যাকেজের তালিকা আপডেট করো।
 
 ```bash
 sudo apt update
-sudo apt install git bind9 bind9-utils bind9-dnsutils
 ```
+
+![Ubuntu Terminal-এ sudo apt update চালানোর স্ক্রিনশট](docs/images/01-apt-update.png)
+
+তারপর Git, BIND এবং ডেমোর tools ইনস্টল করো।
+
+```bash
+sudo apt install git ca-certificates bind9 bind9-utils bind9-dnsutils nano
+```
+
+`Do you want to continue?` এলে `Y` দিয়ে Enter চাপো।
+
+![sudo apt install চালানোর পর প্যাকেজের তালিকা ও নিশ্চিত করার prompt](docs/images/02-apt-install.png)
+
+ইনস্টল শেষ হলে প্যাকেজের নাম ও সংস্করণ দেখো।
+
+```bash
+dpkg-query -W bind9 bind9-utils bind9-dnsutils
+```
+
+![ইনস্টল হওয়া BIND প্যাকেজের নাম ও সংস্করণের স্ক্রিনশট](docs/images/03-package-versions.png)
 
 ## ২. GitHub থেকে প্রজেক্ট ক্লোন করো
 
@@ -20,6 +50,8 @@ ls bind
 ```
 
 `ls bind`-এ `named.conf.options`, `named.conf.local` ও `db.campus.test` দেখাবে। পরের ধাপের কমান্ডগুলো এই `OS-Project` ফোল্ডার থেকেই চালাও।
+
+![GitHub clone, OS-Project ফোল্ডারে প্রবেশ এবং তিনটি BIND ফাইলের তালিকা](docs/images/04-clone.png)
 
 ## ৩. ক্লোন করা ফাইলগুলো BIND-এর জায়গায় বসাও
 
@@ -36,7 +68,10 @@ sudo install -b -m 644 bind/named.conf.options /etc/bind/named.conf.options
 sudo install -b -m 644 bind/named.conf.local /etc/bind/named.conf.local
 sudo install -d -o bind -g bind /var/lib/bind/campus-dns
 sudo install -b -m 644 bind/db.campus.test /var/lib/bind/campus-dns/db.campus.test
+ls -l /etc/bind/named.conf.{options,local} /var/lib/bind/campus-dns/db.campus.test
 ```
+
+![তিনটি config ও zone file সঠিক গন্তব্যে কপি করার কমান্ড ও ফল](docs/images/05-copy-config.png)
 
 ## ৪. কনফিগ চেক করে BIND চালু করো
 
@@ -44,7 +79,7 @@ sudo install -b -m 644 bind/db.campus.test /var/lib/bind/campus-dns/db.campus.te
 sudo named-checkconf -z
 ```
 
-`campus.test` লোড হলে এবং কোনো error না এলে চালাও।
+`campus.test` লোড হলে এবং কোনো error না এলে নিচের কমান্ড দিয়ে BIND restart করো।
 
 ```bash
 sudo systemctl restart named
@@ -53,13 +88,18 @@ systemctl status named --no-pager
 
 `active (running)` দেখলে `127.0.0.1:53`-এ ডেমো চালাতে পারবে।
 
+![named-checkconf, systemctl restart named এবং active running অবস্থার আসল স্ক্রিনশট](docs/images/06-start-bind.png)
+
 ## ৫. শিক্ষককে রেকর্ড দেখাও
 
 ```bash
+dig @127.0.0.1 campus.test. SOA +short
+dig @127.0.0.1 campus.test. NS +short
 dig @127.0.0.1 portal.campus.test. A +short
 dig @127.0.0.1 portal.campus.test. AAAA +short
 dig @127.0.0.1 www.campus.test. CNAME +short
 dig @127.0.0.1 campus.test. MX +short
+dig @127.0.0.1 mail.campus.test. A +short
 ```
 
 | রেকর্ড | কী দেখাবে |
@@ -69,7 +109,9 @@ dig @127.0.0.1 campus.test. MX +short
 | `CNAME` | `portal.campus.test.` |
 | `MX` | `10 mail.campus.test.` |
 
-### DNSSEC দেখাও
+![dig দিয়ে SOA, NS, IPv4, IPv6, alias এবং mail রেকর্ডের উত্তর](docs/images/07-dns-records.png)
+
+## ৬. DNSSEC দেখাও
 
 ```bash
 dig @127.0.0.1 portal.campus.test. A +dnssec +noall +answer
@@ -77,8 +119,19 @@ dig @127.0.0.1 portal.campus.test. A +dnssec +noall +answer
 
 `A` রেকর্ডের সঙ্গে `RRSIG` মানে BIND উত্তরটি সাইন করেছে। Signature যাচাইয়ের জন্য প্রথমবার এই মেশিনের তৈরি public key দিয়ে লোকাল trust anchor বানাও।
 
-1. `cat /var/lib/bind/campus-dns/Kcampus.test.+*.key` চালাও। `DNSKEY 257` দিয়ে যে রেকর্ড আছে, তার `257 3 13`-এর পরের key অংশটা কপি করো। Key-তে স্পেস থাকলে জুড়ে এক লাইনে লেখো।
-2. `nano campus-trust.conf` খুলে নিচের তিন লাইন লিখো। `PASTE_PUBLIC_KEY_HERE`-এর জায়গায় কপি করা key বসিয়ে সেভ করো।
+```bash
+cat /var/lib/bind/campus-dns/Kcampus.test.+*.key
+```
+
+`DNSKEY 257 3 13`-এর পরের public key-টা কপি করো। Key-তে স্পেস থাকলে অংশগুলো জুড়ে এক লাইনে লেখো।
+
+![dig-এর RRSIG উত্তর এবং BIND-এর তৈরি public DNSKEY](docs/images/08-dnssec-key.png)
+
+```bash
+nano campus-trust.conf
+```
+
+নিচের তিন লাইন লিখে `PASTE_PUBLIC_KEY_HERE`-এর জায়গায় তোমার কপি করা key বসাও।
 
 ```conf
 trust-anchors {
@@ -86,13 +139,42 @@ trust-anchors {
 };
 ```
 
-3. `delv @127.0.0.1 -a campus-trust.conf +root=campus.test. portal.campus.test. A` চালাও। `fully validated` এলে signature যাচাই সফল। [BIND 9.18 DNSSEC Guide](https://bind9.readthedocs.io/en/v9.18.41/dnssec-guide.html)
+`Ctrl+O`, `Enter`, তারপর `Ctrl+X` দিয়ে সেভ করে বের হও। ছবিতে Ubuntu VM-এর public key আছে। নিজের `Kcampus.test.+*.key` ফাইলের key ব্যবহার করো।
 
-### লাইভ IP বদলে দেখাও
+![Nano editor-এ তৈরি campus-trust.conf ও VM-এর public key](docs/images/09-trust-anchor.png)
 
-1. `sudo nano /var/lib/bind/campus-dns/db.campus.test` খুলে `portal`-এর `A` রেকর্ড `192.0.2.11` করো। ওপরে `serial` এক বাড়াও। `Ctrl+O`, `Enter`, তারপর `Ctrl+X` দিয়ে সেভ করে বের হও।
-2. `sudo named-checkconf -z` চালাও। ফল ঠিক থাকলে `sudo rndc reload campus.test` চালাও।
-3. `dig @127.0.0.1 portal.campus.test. A +short` চালিয়ে কয়েক সেকেন্ডের মধ্যে নতুন IP দেখাও।
+এবার `OS-Project` ফোল্ডার থেকে চালাও।
+
+```bash
+delv @127.0.0.1 -a campus-trust.conf +root=campus.test. portal.campus.test. A
+```
+
+`fully validated` এলে signature যাচাই সফল। [BIND 9.18 DNSSEC Guide](https://bind9.readthedocs.io/en/v9.18.41/dnssec-guide.html)
+
+![delv-এর fully validated DNSSEC ফল](docs/images/10-dnssec-validation.png)
+
+## ৭. লাইভ IP বদলে দেখাও
+
+```bash
+sudo nano /var/lib/bind/campus-dns/db.campus.test
+```
+
+`portal`-এর `A` রেকর্ড `192.0.2.10` থেকে `192.0.2.11` করো। ওপরে `serial` এক বাড়াও। `Ctrl+O`, `Enter`, তারপর `Ctrl+X` দিয়ে সেভ করে বের হও।
+
+![Nano editor-এ SOA serial ও portal-এর IPv4 বদলানোর স্ক্রিনশট](docs/images/11-zone-edit.png)
+
+কনফিগ চেক, জোন reload ও নতুন IP যাচাই করো।
+
+```bash
+sudo named-checkconf -z
+sudo rndc reload campus.test
+dig @127.0.0.1 portal.campus.test. A +short
+delv @127.0.0.1 -a campus-trust.conf +root=campus.test. portal.campus.test. A
+```
+
+`dig`-এ নতুন IP `192.0.2.11` এবং `delv`-এ আবার `fully validated` দেখাবে। পুরোনো IP এলে কয়েক সেকেন্ড পরে query আবার চালাও।
+
+![rndc reload-এর পর নতুন IP 192.0.2.11 এবং সফল DNSSEC যাচাই](docs/images/12-live-reload.png)
 
 ## ৫ জনের কাজ
 
@@ -159,4 +241,14 @@ dig @127.0.0.1 portal.campus.test. A +short
 
 পরেরবার ডেমো দেওয়ার আগে `192.0.2.10` ফিরিয়ে serial আরও এক বাড়িয়ে জোন reload করো।
 
-সার্ভিস চালু না হলে `sudo journalctl -u named -n 30 --no-pager` দিয়ে log দেখো। [Ubuntu BIND setup](https://ubuntu.com/server/docs/how-to/networking/install-dns/)
+## সমস্যা হলে কী দেখবে
+
+| যা দেখছ | কী করবে |
+|---|---|
+| `bind/... No such file or directory` | `cd OS-Project` করে `ls bind` দিয়ে দেখো তুমি ঠিক ফোল্ডারে আছ কি না। |
+| `named-checkconf`-এ error | আউটপুটে যে ফাইল ও লাইন দেখায় সেটি আগে ঠিক করো। তারপর আবার চেক করো। |
+| DNS query-তে connection refused | `systemctl status named --no-pager` ও `sudo journalctl -u named -n 30 --no-pager` দেখো। |
+| `delv`-এ `fully validated` আসে না | `campus-trust.conf`-এ এই মেশিনের তৈরি public key বসিয়েছ কি না আর query-তে `RRSIG` আসছে কি না দেখো। |
+| Reload-এর পরও পুরোনো IP | চালু zone file-এর IP এবং SOA serial চেক করো। কয়েক সেকেন্ড পর `dig` আবার চালাও। |
+
+[Ubuntu BIND setup](https://ubuntu.com/server/docs/how-to/networking/install-dns/)

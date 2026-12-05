@@ -1,0 +1,8 @@
+zone "campus.test" {
+    type primary;
+    file "/var/lib/bind/campus-dns/db.campus.test";
+    key-directory "/var/lib/bind/campus-dns";
+    dnssec-policy default;
+    inline-signing yes;
+    notify no;
+};

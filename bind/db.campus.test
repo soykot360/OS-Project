@@ -1,0 +1,16 @@
+$ORIGIN campus.test.
+$TTL 60
+@       IN SOA   ns1.campus.test. hostmaster.campus.test. (
+                 1       ; serial: increase after edits
+                 3600    ; refresh
+                 600     ; retry
+                 604800  ; expire
+                 60 )    ; negative cache TTL
+
+@       IN NS    ns1.campus.test.
+@       IN MX    10 mail.campus.test.
+ns1     IN A     127.0.0.1
+portal  IN A     192.0.2.10
+portal  IN AAAA  2001:db8::10
+www     IN CNAME portal.campus.test.
+mail    IN A     192.0.2.20

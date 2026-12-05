@@ -4,7 +4,7 @@ Ubuntu-র সাধারণ BIND 9 সার্ভিস দিয়ে `campus.
 
 ## শুরু করার আগে
 
-Ubuntu 24.04 LTS PC বা VM-এ Terminal খোলো। নিচের স্ক্রিনশটগুলো `os-project` hostname-এর নতুন Ubuntu 24.04 VM-এ এই গাইডের কমান্ড চালানোর সময় তোলা। Hostname, Ubuntu সংস্করণ ও systemd দেখতে চালাও।
+Ubuntu 24.04 LTS PC বা VM-এ Terminal খোলো। নিচের স্ক্রিনশটগুলো `ubuntu-24.04-lts` hostname-এর নতুন Ubuntu 24.04 VM-এ এই গাইডের কমান্ড চালানোর সময় তোলা। Hostname, Ubuntu সংস্করণ ও systemd দেখতে চালাও।
 
 ```bash
 hostnamectl --static
@@ -12,7 +12,7 @@ cat /etc/os-release
 ps -p 1 -o comm=
 ```
 
-![os-project hostname, Ubuntu 24.04 LTS সংস্করণ এবং systemd চালু থাকার Terminal স্ক্রিনশট](docs/images/00-ubuntu.png)
+![ubuntu-24.04-lts hostname, Ubuntu 24.04 LTS সংস্করণ এবং systemd চালু থাকার Terminal স্ক্রিনশট](docs/images/00-ubuntu.png)
 
 ## ১. Ubuntu-তে Git ও BIND ইনস্টল করো
 

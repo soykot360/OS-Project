@@ -192,7 +192,7 @@ sudo named-checkconf -z
 systemctl status named --no-pager
 ```
 
-[সার্ভিস সেটআপের স্ক্রিনশট](docs/images/06-start-bind.png)
+![সার্ভিস সেটআপের স্ক্রিনশট](docs/images/06-start-bind.png)
 
 ### সদস্য ২ — Zone file, `SOA`, `NS`, `A` ও `AAAA`
 
@@ -207,7 +207,7 @@ dig @127.0.0.1 portal.campus.test. A +short
 dig @127.0.0.1 portal.campus.test. AAAA +short
 ```
 
-[জোন ও IP query-এর স্ক্রিনশট](docs/images/07-dns-records.png)
+![জোন ও IP query-এর স্ক্রিনশট](docs/images/07-dns-records.png)
 
 ### সদস্য ৩ — `CNAME` ও `MX`
 
@@ -221,7 +221,7 @@ dig @127.0.0.1 campus.test. MX +short
 dig @127.0.0.1 mail.campus.test. A +short
 ```
 
-[Alias ও mail query-এর স্ক্রিনশট](docs/images/07-dns-records.png)
+![Alias ও mail query-এর স্ক্রিনশট](docs/images/07-dns-records.png)
 
 ### সদস্য ৪ — DNSSEC signature ও validation
 
@@ -234,7 +234,7 @@ dig @127.0.0.1 portal.campus.test. A +dnssec +noall +answer
 delv @127.0.0.1 -a campus-trust.conf +root=campus.test. portal.campus.test. A
 ```
 
-[DNSSEC validation-এর স্ক্রিনশট](docs/images/10-dnssec-validation.png)
+![DNSSEC validation-এর স্ক্রিনশট](docs/images/10-dnssec-validation.png)
 
 ### সদস্য ৫ — IP বদল, reload ও আবার টেস্ট
 
@@ -248,7 +248,7 @@ sudo rndc reload campus.test
 dig @127.0.0.1 portal.campus.test. A +short
 ```
 
-[লাইভ IP পরিবর্তনের স্ক্রিনশট](docs/images/12-live-reload.png)
+![লাইভ IP পরিবর্তনের স্ক্রিনশট](docs/images/12-live-reload.png)
 
 ### পরের ডেমোর জন্য IP ফিরিয়ে রাখো
 

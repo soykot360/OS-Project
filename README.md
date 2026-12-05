@@ -4,14 +4,15 @@ Ubuntu-র সাধারণ BIND 9 সার্ভিস দিয়ে `campus.
 
 ## শুরু করার আগে
 
-Ubuntu 24.04 LTS PC বা VM-এ Terminal খোলো। নিচের স্ক্রিনশটগুলো নতুন Ubuntu 24.04 VM-এ এই গাইডের কমান্ড চালানোর সময় তোলা। Ubuntu সংস্করণ ও systemd দেখতে চালাও।
+Ubuntu 24.04 LTS PC বা VM-এ Terminal খোলো। নিচের স্ক্রিনশটগুলো `os-project` hostname-এর নতুন Ubuntu 24.04 VM-এ এই গাইডের কমান্ড চালানোর সময় তোলা। Hostname, Ubuntu সংস্করণ ও systemd দেখতে চালাও।
 
 ```bash
+hostnamectl --static
 cat /etc/os-release
 ps -p 1 -o comm=
 ```
 
-![Ubuntu 24.04 LTS সংস্করণ এবং systemd চালু থাকার আসল Terminal স্ক্রিনশট](docs/images/00-ubuntu.png)
+![os-project hostname, Ubuntu 24.04 LTS সংস্করণ এবং systemd চালু থাকার Terminal স্ক্রিনশট](docs/images/00-ubuntu.png)
 
 ## ১. Ubuntu-তে Git ও BIND ইনস্টল করো
 
@@ -191,6 +192,8 @@ sudo named-checkconf -z
 systemctl status named --no-pager
 ```
 
+[সার্ভিস সেটআপের স্ক্রিনশট](docs/images/06-start-bind.png)
+
 ### সদস্য ২ — Zone file, `SOA`, `NS`, `A` ও `AAAA`
 
 - **প্রস্তুতি** — `/var/lib/bind/campus-dns/db.campus.test` খুলে `SOA`, `NS` ও `portal`-এর দুইটি IP রেকর্ড খুঁজে রাখবে।
@@ -204,6 +207,8 @@ dig @127.0.0.1 portal.campus.test. A +short
 dig @127.0.0.1 portal.campus.test. AAAA +short
 ```
 
+[জোন ও IP query-এর স্ক্রিনশট](docs/images/07-dns-records.png)
+
 ### সদস্য ৩ — `CNAME` ও `MX`
 
 - **প্রস্তুতি** — Zone file-এ `www`, ডোমেইনের `MX` এবং `mail`-এর `A` রেকর্ড মিলিয়ে নেবে।
@@ -216,6 +221,8 @@ dig @127.0.0.1 campus.test. MX +short
 dig @127.0.0.1 mail.campus.test. A +short
 ```
 
+[Alias ও mail query-এর স্ক্রিনশট](docs/images/07-dns-records.png)
+
 ### সদস্য ৪ — DNSSEC signature ও validation
 
 - **প্রস্তুতি** — এই README-এর **DNSSEC দেখাও** অংশ অনুসরণ করে ডেমো মেশিনের public key দিয়ে repo ফোল্ডারে `campus-trust.conf` তৈরি করবে।
@@ -226,6 +233,8 @@ dig @127.0.0.1 mail.campus.test. A +short
 dig @127.0.0.1 portal.campus.test. A +dnssec +noall +answer
 delv @127.0.0.1 -a campus-trust.conf +root=campus.test. portal.campus.test. A
 ```
+
+[DNSSEC validation-এর স্ক্রিনশট](docs/images/10-dnssec-validation.png)
 
 ### সদস্য ৫ — IP বদল, reload ও আবার টেস্ট
 
@@ -239,7 +248,20 @@ sudo rndc reload campus.test
 dig @127.0.0.1 portal.campus.test. A +short
 ```
 
-পরেরবার ডেমো দেওয়ার আগে `192.0.2.10` ফিরিয়ে serial আরও এক বাড়িয়ে জোন reload করো।
+[লাইভ IP পরিবর্তনের স্ক্রিনশট](docs/images/12-live-reload.png)
+
+### পরের ডেমোর জন্য IP ফিরিয়ে রাখো
+
+চালু zone file-এ `portal`-এর `A` রেকর্ড `192.0.2.10` করে SOA serial আরও এক বাড়াও। সেভ করে একইভাবে কনফিগ চেক ও জোন reload করো।
+
+```bash
+sudo named-checkconf -z
+sudo rndc reload campus.test
+dig @127.0.0.1 portal.campus.test. A +short
+delv @127.0.0.1 -a campus-trust.conf +root=campus.test. portal.campus.test. A
+```
+
+![ডেমোর পর portal-এর IP 192.0.2.10 ফিরিয়ে DNSSEC আবার যাচাই](docs/images/13-demo-reset.png)
 
 ## সমস্যা হলে কী দেখবে
 
@@ -250,5 +272,17 @@ dig @127.0.0.1 portal.campus.test. A +short
 | DNS query-তে connection refused | `systemctl status named --no-pager` ও `sudo journalctl -u named -n 30 --no-pager` দেখো। |
 | `delv`-এ `fully validated` আসে না | `campus-trust.conf`-এ এই মেশিনের তৈরি public key বসিয়েছ কি না আর query-তে `RRSIG` আসছে কি না দেখো। |
 | Reload-এর পরও পুরোনো IP | চালু zone file-এর IP এবং SOA serial চেক করো। কয়েক সেকেন্ড পর `dig` আবার চালাও। |
+
+সার্ভিস বন্ধ থাকলে আগে status আর সাম্প্রতিক log দেখো। কনফিগ ঠিক থাকলে restart করে query চালাও। এই স্ক্রিনশটের জন্য ডেমো VM-এ BIND একবার বন্ধ করে আবার চালানো হয়েছে।
+
+```bash
+systemctl is-active named
+sudo journalctl -u named -n 8 --no-pager
+sudo systemctl restart named
+systemctl is-active named
+dig @127.0.0.1 portal.campus.test. A +tcp +short
+```
+
+![named সার্ভিস inactive থেকে active করা এবং TCP query-তে portal-এর IP পাওয়া](docs/images/14-service-recovery.png)
 
 [Ubuntu BIND setup](https://ubuntu.com/server/docs/how-to/networking/install-dns/)

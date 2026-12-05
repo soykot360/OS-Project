@@ -96,12 +96,67 @@ trust-anchors {
 
 ## ৫ জনের কাজ
 
-| সদস্য | কী দেখাবে |
-|---|---|
-| ১ | BIND ইনস্টল ও `systemctl status named --no-pager` |
-| ২ | Zone file, `SOA`, `NS`, `A` ও `AAAA` |
-| ৩ | `CNAME` ও `MX` query |
-| ৪ | `RRSIG` ও `delv`-এর `fully validated` |
-| ৫ | `portal`-এর IP বদলে reload ও নতুন query |
+একটা Ubuntu PC-তেই সবাই ১ থেকে ৫ ক্রমে ডেমো দেবে। ক্লাসের আগে BIND ইনস্টল, তিনটি ফাইল কপি ও DNSSEC trust anchor তৈরি করে রাখো। রিহার্সাল শেষে `portal`-এর IPv4 `192.0.2.10` রাখো, যাতে শেষ সদস্য সবার সামনে IP বদলাতে পারে।
+
+### সদস্য ১ — Ubuntu সেটআপ ও সার্ভার
+
+- **প্রস্তুতি** — README-এর ১–৪ নম্বর ধাপ অনুসরণ করে Git ও BIND ইনস্টল করবে, repo ক্লোন করবে এবং config ও zone file বসাবে।
+- **ব্যাখ্যা** — BIND-এর `named` সার্ভিস এই মেশিনে `127.0.0.1` থেকে `campus.test`-এর DNS query নেয়।
+- **ডেমোয় দেখাবে** — প্রথম কমান্ডে জোন লোড হচ্ছে, দ্বিতীয়টিতে সার্ভিস `active (running)`।
+
+```bash
+sudo named-checkconf -z
+systemctl status named --no-pager
+```
+
+### সদস্য ২ — Zone file, `SOA`, `NS`, `A` ও `AAAA`
+
+- **প্রস্তুতি** — `/var/lib/bind/campus-dns/db.campus.test` খুলে `SOA`, `NS` ও `portal`-এর দুইটি IP রেকর্ড খুঁজে রাখবে।
+- **ব্যাখ্যা** — `SOA`-র serial জোনের সংস্করণ জানায়। `NS` রেকর্ড authoritative name server-এর নাম দেয়। `A` দেয় IPv4, আর `AAAA` দেয় IPv6।
+- **ডেমোয় দেখাবে** — `NS`-এ `ns1.campus.test.` এবং `portal`-এর দুইটি query-তে `192.0.2.10` ও `2001:db8::10`।
+
+```bash
+dig @127.0.0.1 campus.test. SOA +short
+dig @127.0.0.1 campus.test. NS +short
+dig @127.0.0.1 portal.campus.test. A +short
+dig @127.0.0.1 portal.campus.test. AAAA +short
+```
+
+### সদস্য ৩ — `CNAME` ও `MX`
+
+- **প্রস্তুতি** — Zone file-এ `www`, ডোমেইনের `MX` এবং `mail`-এর `A` রেকর্ড মিলিয়ে নেবে।
+- **ব্যাখ্যা** — `www` হলো `portal`-এর alias। `MX` জানায় এই ডোমেইনের মেইল কোন host-এর দিকে যাবে। `10` হলো সেই host-এর priority।
+- **ডেমোয় দেখাবে** — `www` থেকে `portal.campus.test.`, `MX` থেকে `10 mail.campus.test.`, আর `mail`-এর IPv4 `192.0.2.20`।
+
+```bash
+dig @127.0.0.1 www.campus.test. CNAME +short
+dig @127.0.0.1 campus.test. MX +short
+dig @127.0.0.1 mail.campus.test. A +short
+```
+
+### সদস্য ৪ — DNSSEC signature ও validation
+
+- **প্রস্তুতি** — এই README-এর **DNSSEC দেখাও** অংশ অনুসরণ করে ডেমো মেশিনের public key দিয়ে repo ফোল্ডারে `campus-trust.conf` তৈরি করবে।
+- **ব্যাখ্যা** — BIND DNS উত্তরে `RRSIG` দেয়। `delv` লোকাল trust anchor ব্যবহার করে ওই signature যাচাই করে।
+- **ডেমোয় দেখাবে** — `dig`-এর উত্তরে `A` ও `RRSIG` রেকর্ড এবং `delv`-এর আউটপুটে `fully validated`।
+
+```bash
+dig @127.0.0.1 portal.campus.test. A +dnssec +noall +answer
+delv @127.0.0.1 -a campus-trust.conf +root=campus.test. portal.campus.test. A
+```
+
+### সদস্য ৫ — IP বদল, reload ও আবার টেস্ট
+
+- **প্রস্তুতি** — প্রথমে `dig @127.0.0.1 portal.campus.test. A +short` চালিয়ে `192.0.2.10` নিশ্চিত করবে। তারপর `sudo nano /var/lib/bind/campus-dns/db.campus.test` দিয়ে ফাইল খুলবে।
+- **ডেমোর ধাপ** — `portal`-এর `A` রেকর্ড `192.0.2.11` করবে, বর্তমান SOA serial এক বাড়াবে এবং ফাইল সেভ করবে। নিচের প্রথম কমান্ডে কোনো error এলে ঠিক করে তারপর reload করবে।
+- **ব্যাখ্যা** — Reload-এর পরে একই নামের query-তে নতুন IP `192.0.2.11` এসেছে। পুরোনো IP এলে কয়েক সেকেন্ড পরে query আবার চালাবে।
+
+```bash
+sudo named-checkconf -z
+sudo rndc reload campus.test
+dig @127.0.0.1 portal.campus.test. A +short
+```
+
+পরেরবার ডেমো দেওয়ার আগে `192.0.2.10` ফিরিয়ে serial আরও এক বাড়িয়ে জোন reload করো।
 
 সার্ভিস চালু না হলে `sudo journalctl -u named -n 30 --no-pager` দিয়ে log দেখো। [Ubuntu BIND setup](https://ubuntu.com/server/docs/how-to/networking/install-dns/)

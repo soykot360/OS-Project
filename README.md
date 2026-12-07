@@ -6,7 +6,7 @@ Ubuntu 26.04 LTS বা 26.10-এ BIND 9 দিয়ে একটি public DNS
 - [Public server ও firewall config](config/README.md)
 - [চারটি DNS record-এর কাজ ও test command](setup/records.md)
 - [BIND config ও zone file](config/bind/README.md)
-- [Nginx ও dashboard code](config/nginx/README.md) · [HTML ও JavaScript](frontend/README.md)
+- [Dashboard setup ও HTML/JavaScript](frontend/README.md#dashboard-install) · [Nginx config](config/nginx/README.md)
 
 ## এই প্রজেক্টে কী শেখা হবে
 

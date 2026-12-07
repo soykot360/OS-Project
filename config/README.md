@@ -2,7 +2,7 @@
 
 VPS বা সার্ভারের **public IPv4** দিয়ে টিমমেটরা বাইরে থেকে DNS query করবে ও dashboard খুলবে। Provider-এর panel থেকে ঠিকানাটি নাও। নিচের `203.0.113.10` উদাহরণ, নিজের public IP বসাও।
 
-| কাজ | Repo-র config | বাইরে থেকে ব্যবহৃত port |
+| কাজ | Config বা ধাপ | বাইরে থেকে ব্যবহৃত port |
 |---|---|---|
 | SSH দিয়ে server পরিচালনা | [`dns` user দিয়ে সংযোগ](../setup/README.md#ssh-access) | TCP `2202` |
 | BIND DNS query | [campus-dns.options.conf](bind/campus-dns.options.conf) | UDP এবং TCP `53` |
@@ -25,7 +25,7 @@ DNS ও dashboard listener config-এ চালু আছে। BIND `campus.tes
    ```
 
    Public DNS ও dashboard-এর জন্য এই তিনটি protocol/port-ই লাগে। [Ubuntu firewall guide](https://ubuntu.com/server/docs/how-to/security/firewalls/)
-3. [সদস্য ২](../setup/README.md#bind-config) ও [সদস্য ৫](../setup/README.md#dashboard-install)-এর config check শেষে **অন্য মেশিন থেকে** test করো।
+3. [সদস্য ২](../setup/README.md#bind-config) ও [Dashboard setup](../frontend/README.md#dashboard-install)-এর config check শেষে **অন্য মেশিন থেকে** test করো।
 
    ```bash
    SERVER_IP=203.0.113.10

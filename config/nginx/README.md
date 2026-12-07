@@ -1,6 +1,6 @@
 # Nginx config-এর ব্যাখ্যা
 
-[Dashboard site config](campus-dns-dashboard.conf) চালু হয় `/etc/nginx/sites-available/campus-dns-dashboard` থেকে। `sites-enabled`-এর symlink বসানোর ধাপ [সদস্য ৫-এর setup](../../setup/README.md#dashboard-install)-এ আছে।
+[Dashboard site config](campus-dns-dashboard.conf) চালু হয় `/etc/nginx/sites-available/campus-dns-dashboard` থেকে। `sites-enabled`-এর symlink বসানোর ধাপ [Dashboard setup](../../frontend/README.md#dashboard-install)-এ আছে।
 
 | লাইন | কাজ |
 |---|---|

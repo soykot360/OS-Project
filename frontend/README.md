@@ -1,6 +1,110 @@
-# Dashboard code
+# Nginx dashboard সেটআপ
 
-[সেটআপ গাইডের সদস্য ৫](../setup/README.md#dashboard-install) `index.html` ও `dns.js`-কে Ubuntu-র `/opt/campus-dns-dashboard/`-এ কপি করে। Dashboard-এর dropdown-এ শুধু মূল ল্যাব ডোমেইন `campus.test` আর `library.test` থাকে। প্রতিটিতে চারটি record type test করা যায়।
+[DNS setup-এর প্রথম ৪টি অংশ](../setup/README.md) শেষ করে এই ধাপগুলো করো। BIND ডোমেইনের উত্তর দেবে, আর browser থেকে Nginx-এর port `8080` দিয়ে সেই উত্তর দেখতে পারবে।
+
+<a name="dashboard-install"></a>
+
+## ১. Server-এ Nginx ও BIND-এর internal endpoint বসাও
+
+Ubuntu server-এর SSH session-এ চালাও।
+
+```bash
+sudo apt update
+sudo apt install nginx curl
+sudo nano /etc/bind/campus-dns.options.conf
+```
+
+এই একটি লাইন ফাইলের শেষে যোগ করো। আগে থেকেই থাকলে একবার রাখো।
+
+```conf
+listen-on port 8053 tls none http default { 127.0.0.1; };
+```
+
+Nano-তে `Ctrl+O`, `Enter`, `Ctrl+X`। তারপর config যাচাই করো।
+
+```bash
+sudo named-checkconf -z
+sudo rndc reconfig
+```
+
+## ২. Dashboard-এর দুইটি ফাইল server-এ নাও
+
+[index.html](index.html) ও [dns.js](dns.js) নিজের কম্পিউটারে একই ফোল্ডারে রাখো। ওই ফোল্ডার থেকে কমান্ডটি চালাও। `203.0.113.10` বদলে নিজের server-এর public IPv4 দাও।
+
+```bash
+scp -P 2202 index.html dns.js dns@203.0.113.10:~/
+```
+
+এরপর server-এর SSH session-এ ফাইলগুলো Nginx-এর document directory-তে বসাও।
+
+```bash
+sudo install -d -m 755 /opt/campus-dns-dashboard
+sudo install -m 644 ~/index.html ~/dns.js /opt/campus-dns-dashboard/
+```
+
+## ৩. Nginx site config তৈরি করো
+
+```bash
+sudo nano /etc/nginx/sites-available/campus-dns-dashboard
+```
+
+ফাইলে নিচের অংশ বসিয়ে সেভ করো। Ubuntu-র default Nginx site রেখে দাও।
+
+```nginx
+limit_req_zone $binary_remote_addr zone=campus_dns_per_ip:1m rate=10r/s;
+
+server {
+    listen 0.0.0.0:8080;
+    server_name _;
+    root /opt/campus-dns-dashboard;
+
+    add_header X-Content-Type-Options nosniff always;
+
+    location = / {
+        expires -1;
+        try_files /index.html =404;
+    }
+
+    location = /dns.js {
+        expires -1;
+    }
+
+    # Ubuntu Nginx uses its HTTP/2 upstream module to relay BIND's DNS wire message.
+    location = /dns-query {
+        limit_except POST { deny all; }
+        limit_req zone=campus_dns_per_ip burst=20 nodelay;
+        limit_req_status 429;
+        client_max_body_size 4k;
+        grpc_pass grpc://127.0.0.1:8053;
+        grpc_read_timeout 5s;
+    }
+
+    location / {
+        return 404;
+    }
+}
+```
+
+```bash
+sudo ln -sfn /etc/nginx/sites-available/campus-dns-dashboard /etc/nginx/sites-enabled/campus-dns-dashboard
+sudo nginx -t
+```
+
+Config test সফল হলে চালাও।
+
+```bash
+sudo systemctl enable --now nginx
+sudo systemctl restart nginx
+systemctl is-active named nginx
+```
+
+## ৪. অন্য মেশিন থেকে dashboard খুলে দেখো
+
+[VPS firewall-এ TCP 8080](../config/README.md#public-mode) allow করো। Client-এর browser-এ server-এর public IPv4 দিয়ে `http://203.0.113.10:8080/` খোলো। `campus.test` বা `library.test` এবং চারটি record type-এর একটি বেছে **Run lookup** চাপো। **Request DNSSEC records** টিক দিলে BIND-এর signature দেখা যাবে।
+
+Dashboard-এ `502` পেলে server-এ `systemctl status nginx named --no-pager` ও `sudo tail -n 20 /var/log/nginx/error.log` দেখো।
+
+## Code-এর কাজ
 
 ## [index.html](index.html)
 

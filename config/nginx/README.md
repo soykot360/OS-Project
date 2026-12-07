@@ -4,20 +4,21 @@ Repo-র [campus-dns-dashboard.conf](campus-dns-dashboard.conf) Ubuntu-তে `/
 
 | লাইন | Directive বা block | কাজ |
 |---|---|---|
-| [১](campus-dns-dashboard.conf#L1) | `server` | Dashboard site-এর config শুরু করে। |
-| [২](campus-dns-dashboard.conf#L2) | `listen 127.0.0.1:8080` | Dashboard-এর HTTP port `8080`। Loopback হওয়ায় একই মেশিন বা SSH tunnel দিয়ে খোলা যায়। |
-| [৩](campus-dns-dashboard.conf#L3) | `server_name` | স্থানীয় IP ও `localhost` নাম এই site-এর সঙ্গে মেলায়। |
-| [৪](campus-dns-dashboard.conf#L4) | `root` | Dashboard-এর HTML ও JavaScript কোন ডিরেক্টরি থেকে পড়বে বলে। |
-| [৬](campus-dns-dashboard.conf#L6) | `add_header X-Content-Type-Options nosniff always` | Browser-কে response-এর ঘোষিত content type অনুসরণ করতে বলে। |
-| [৮–১১](campus-dns-dashboard.conf#L8-L11) | `location = /` | মূল URL-এ `index.html` দেয়। ফাইল না পেলে HTTP `404`। `expires -1` browser-কে cached কপি আবার চেক করতে বলে। |
-| [১৩–১৫](campus-dns-dashboard.conf#L13-L15) | `location = /dns.js` | Browser-কে DNS message তৈরি ও পড়ার JavaScript দেয়। |
-| [১৮–১৯](campus-dns-dashboard.conf#L18-L19) | `location = /dns-query`, `limit_except POST` | এই path দিয়ে browser-এর binary DNS message গ্রহণ করে। এখানে `POST` method চালু। |
-| [২০](campus-dns-dashboard.conf#L20) | `client_max_body_size 4k` | DNS query request body সর্বোচ্চ ৪ KiB রাখে। |
-| [২১](campus-dns-dashboard.conf#L21) | `grpc_pass grpc://127.0.0.1:8053` | Nginx-এর HTTP/2 upstream ব্যবহার করে binary DNS message BIND listener-এ পাঠায়। BIND-এর [options ফাইলে](../bind/campus-dns.options.conf#L2) এই port চালু আছে। |
-| [২২](campus-dns-dashboard.conf#L22) | `grpc_read_timeout 5s` | BIND থেকে পরপর দুইটি read-এর মধ্যে সর্বোচ্চ ৫ সেকেন্ড অপেক্ষা করে। |
-| [২৫–২৮](campus-dns-dashboard.conf#L25-L28) | শেষ `location /` ও `return 404` | অন্য path-এ `404` দেয় ও site block শেষ করে। |
+| [1](campus-dns-dashboard.conf#L1) | `server` | Dashboard site-এর config শুরু করে। |
+| [৩](campus-dns-dashboard.conf#L3) | `listen 127.0.0.1:8080` | Dashboard-এর HTTP port `8080`। Loopback হওয়ায় একই মেশিন বা SSH tunnel দিয়ে খোলা যায়। |
+| [৫–১০](campus-dns-dashboard.conf#L5-L10) | **Direct remote access** | Private interface ও অনুমোদিত client বসিয়ে চারটি directive একসঙ্গে uncomment করো। |
+| [11](campus-dns-dashboard.conf#L11) | `server_name` | স্থানীয় IP ও `localhost` নাম এই site-এর সঙ্গে মেলায়। |
+| [12](campus-dns-dashboard.conf#L12) | `root` | Dashboard-এর HTML ও JavaScript কোন ডিরেক্টরি থেকে পড়বে বলে। |
+| [14](campus-dns-dashboard.conf#L14) | `add_header X-Content-Type-Options nosniff always` | Browser-কে response-এর ঘোষিত content type অনুসরণ করতে বলে। |
+| [16–19](campus-dns-dashboard.conf#L16-L19) | `location = /` | মূল URL-এ `index.html` দেয়। ফাইল না পেলে HTTP `404`। `expires -1` browser-কে cached কপি আবার চেক করতে বলে। |
+| [21–23](campus-dns-dashboard.conf#L21-L23) | `location = /dns.js` | Browser-কে DNS message তৈরি ও পড়ার JavaScript দেয়। |
+| [26–27](campus-dns-dashboard.conf#L26-L27) | `location = /dns-query`, `limit_except POST` | এই path দিয়ে browser-এর binary DNS message গ্রহণ করে। এখানে `POST` method চালু। |
+| [28](campus-dns-dashboard.conf#L28) | `client_max_body_size 4k` | DNS query request body সর্বোচ্চ ৪ KiB রাখে। |
+| [29](campus-dns-dashboard.conf#L29) | `grpc_pass grpc://127.0.0.1:8053` | Nginx-এর HTTP/2 upstream ব্যবহার করে binary DNS message BIND listener-এ পাঠায়। BIND-এর [options ফাইলে](../bind/campus-dns.options.conf#L12) এই port চালু আছে। |
+| [30](campus-dns-dashboard.conf#L30) | `grpc_read_timeout 5s` | BIND থেকে পরপর দুইটি read-এর মধ্যে সর্বোচ্চ ৫ সেকেন্ড অপেক্ষা করে। |
+| [33–36](campus-dns-dashboard.conf#L33-L36) | শেষ `location /` ও `return 404` | অন্য path-এ `404` দেয় ও site block শেষ করে। |
 
-Private LAN বা VPN থেকে সরাসরি dashboard খুলতে [remote Nginx snippet](../remote/README.md#direct-dashboard) যোগ করো। VPS-এ SSH tunnel দিয়েও এই site খোলা যায়।
+Private LAN বা VPN থেকে সরাসরি dashboard খুলতে [একই ফাইলের remote block](../README.md#direct-dashboard) সক্রিয় করো। VPS-এ SSH tunnel দিয়েও এই site খোলা যায়।
 
 ## কোন port কোথায়
 

@@ -15,11 +15,12 @@ Forward zone দুটি `campus.test` ও `library.test`। Reverse zone `2.0.
 
 | লাইন | ফাইলে যা আছে | কী কাজ করে |
 |---|---|---|
-| [১](campus-dns.options.conf#L1) | `listen-on { 127.0.0.1; };` | সাধারণ DNS query IPv4 loopback port `53`-এ শোনে। |
-| [২](campus-dns.options.conf#L2) | `listen-on port 8053 tls none http default { 127.0.0.1; };` | Nginx dashboard-এর জন্য BIND-এর loopback DNS-over-HTTP listener চালায়। |
-| [৩](campus-dns.options.conf#L3) | `allow-query { 127.0.0.1; };` | লোকাল ঠিকানা থেকে আসা DNS query অনুমোদন করে। |
-| [৪](campus-dns.options.conf#L4) | `allow-transfer { none; };` | অন্য DNS সার্ভারে জোনের পুরো কপি বা জোনের পরিবর্তন পাঠানো বন্ধ করে। |
-| [৫](campus-dns.options.conf#L5) | `recursion no;` | BIND configured জোনগুলোর authoritative উত্তর দেয়। Client-এর হয়ে অন্য server ঘুরে lookup করে না। |
+| [১–৩](campus-dns.options.conf#L1-L3) | **Local mode** | Port `53` শুধু IPv4 loopback-এ শোনে ও localhost থেকে query নেয়। |
+| [৫–৯](campus-dns.options.conf#L5-L9) | **Remote mode** | Server-এর interface IP-তে port `53` চালু করে এবং অনুমোদিত client যোগ করে। চালু করতে local দুইটি লাইন comment করে remote দুটির comment সরাও। |
+| [১১–১২](campus-dns.options.conf#L11-L12) | **Shared by both modes**, port `8053` | Nginx dashboard-এর জন্য BIND-এর loopback DNS-over-HTTP listener চালু রাখে। |
+| [১৩](campus-dns.options.conf#L13) | `allow-transfer { none; };` | অন্য DNS সার্ভারে পুরো জোন বা তার পরিবর্তন পাঠানো বন্ধ করে। |
+| [১৪](campus-dns.options.conf#L14) | `recursion no;` | BIND configured জোনগুলোর authoritative উত্তর দেয়। |
+
 
 ## `campus-dns.zones.conf` — নতুন জোন definitions ও DNSSEC
 
@@ -114,12 +115,12 @@ Reverse lookup ও dashboard-এর sample query একসঙ্গে দেখ
 
 ## নেটওয়ার্ক মোডে কোন লাইন বদলায়
 
-Repo-তে লোকাল settings-এর পাশাপাশি [network config-এর নমুনা](../remote/campus-dns.options.conf) আছে। LAN বা VPS-এ client থেকে query নিতে হলে সার্ভারে বসানো কপির শুধু নিচের লাইনগুলো বদলাও। পুরো ধাপ, firewall ও client টেস্ট আছে [সেটআপ গাইড](../../setup/README.md)-এর **নেটওয়ার্ক মোড** অংশে। টেবিলের IP উদাহরণ মাত্র।
+Repo-তে লোকাল settings-এর পাশাপাশি [একই ফাইলে Remote mode-এর লাইন](campus-dns.options.conf#L5-L9) আছে। LAN বা VPS-এ client থেকে query নিতে হলে সার্ভারে বসানো কপির শুধু নিচের লাইনগুলো বদলাও। পুরো ধাপ, firewall ও client টেস্ট আছে [সেটআপ গাইড](../../setup/README.md)-এর **নেটওয়ার্ক মোড** অংশে। টেবিলের IP উদাহরণ মাত্র।
 
 | ফাইল ও লাইন | লোকাল ডিফল্ট | নেটওয়ার্ক মোডে | উদাহরণ |
 |---|---|---|---|
-| `campus-dns.options.conf` লাইন ১ | `listen-on { 127.0.0.1; };` | `listen-on { 127.0.0.1; LISTEN_IP; };` | `listen-on { 127.0.0.1; 192.168.1.50; };` |
-| `campus-dns.options.conf` লাইন ৩ | `allow-query { 127.0.0.1; };` | `allow-query { 127.0.0.1; CLIENT_IP; };` | `allow-query { 127.0.0.1; 192.168.1.60; };` |
+| `campus-dns.options.conf` লাইন ২ ও ৮ | `listen-on { 127.0.0.1; };` | `listen-on { 127.0.0.1; LISTEN_IP; };` | `listen-on { 127.0.0.1; 192.168.1.50; };` |
+| `campus-dns.options.conf` লাইন ৩ ও ৯ | `allow-query { 127.0.0.1; };` | `allow-query { 127.0.0.1; CLIENT_IP; };` | `allow-query { 127.0.0.1; 192.168.1.60; };` |
 | `db.campus.test` লাইন ৪ | `1 ; serial: increase after edits` | আগের serial-এর চেয়ে এক বেশি | `2 ; serial: increase after edits` |
 | `db.campus.test` লাইন ১২ | `ns1 IN A 127.0.0.1` | `ns1 IN A SERVER_IP` | `ns1 IN A 192.168.1.50` |
 

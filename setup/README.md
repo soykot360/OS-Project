@@ -219,19 +219,26 @@ HTML ও JavaScript-এর অংশগুলো [dashboard code guide](../front
 
 এই ধাপে প্রজেক্টের দুইটি dashboard file ও একটি নতুন site config তৈরি হবে। Ubuntu-র `/etc/nginx/nginx.conf` এবং package-এর default site config একই থাকবে।
 
+Dashboard আপডেট করতে শুধু প্রথম command block চালাও। আগে থেকে থাকা Nginx site-এর রিমোট লাইন বদলাতে [একই config ফাইলের নির্দেশনা](../config/README.md#direct-dashboard) অনুযায়ী চালু কপি edit করো।
+
 Ubuntu 24.04-এর Nginx `grpc_pass` দিয়ে BIND-এর HTTP/2 listener-এ DNS wire message relay করে। Browser `/dns-query`-তে query পাঠায় এবং BIND-এর response দেখায়। `8053` শুধু loopback-এ থাকে। [BIND listener configuration](https://bind9.readthedocs.io/en/v9.18.41/reference.html)
 
 ```bash
-(
-  set -e
-  sudo install -d -m 755 /opt/campus-dns-dashboard
-  sudo install -m 644 frontend/index.html frontend/dns.js /opt/campus-dns-dashboard/
-  sudo install -m 644 config/nginx/campus-dns-dashboard.conf /etc/nginx/sites-available/campus-dns-dashboard
-  sudo ln -sfn /etc/nginx/sites-available/campus-dns-dashboard /etc/nginx/sites-enabled/campus-dns-dashboard
-  sudo nginx -t
-  sudo systemctl enable --now nginx
-  sudo systemctl reload nginx
-)
+sudo install -d -m 755 /opt/campus-dns-dashboard
+sudo install -m 644 frontend/index.html frontend/dns.js /opt/campus-dns-dashboard/
+```
+
+এই site প্রথমবার বসাতে নতুন config ফাইল কপি করে enable করো। `sudo nginx -t` সফল হলে পরের কমান্ডগুলো চালাও।
+
+```bash
+sudo install -m 644 config/nginx/campus-dns-dashboard.conf /etc/nginx/sites-available/campus-dns-dashboard
+sudo ln -sfn /etc/nginx/sites-available/campus-dns-dashboard /etc/nginx/sites-enabled/campus-dns-dashboard
+sudo nginx -t
+```
+
+```bash
+sudo systemctl enable --now nginx
+sudo systemctl reload nginx
 ```
 
 ## ৮. BIND, Nginx ও port 8080 যাচাই করো
@@ -258,7 +265,7 @@ ssh -o ExitOnForwardFailure=yes -N -L 127.0.0.1:8080:127.0.0.1:8080 USER@SERVER_
 1. **Domain name** থেকে `catalog.library.test` নাও। **Record type**-এ `A` দিয়ে **Run lookup** চাপো।
 2. অপেক্ষার animation শেষে IP `192.0.2.30` এবং `DNS over HTTP · Port 8080` দেখবে।
 3. **Request DNSSEC records** টিক দিয়ে আবার চালালে `RRSIG` এবং signature-এর তথ্য দেখাবে। Signature যাচাইয়ের জন্য ধাপ ৬-এর `delv` চালাও।
-4. **Domain name** থেকে `192.0.2.30` নিয়ে `PTR` lookup চালাও। উত্তর `catalog.library.test.` আসবে।
+4. **Domain name** থেকে `www.campus.test` ও **Record type** থেকে `CNAME` নিয়ে lookup চালাও। উত্তর `portal.campus.test.` আসবে।
 5. Port `53`-এ UDP আর TCP দুটো দেখাতে [রেকর্ড গাইডের `dig` উদাহরণ](records.md) চালাও।
 
 ## ৯. লাইভ DNS রেকর্ড বদলে dashboard-এ দেখাও
@@ -380,7 +387,7 @@ delv @127.0.0.1 -a campus-trust.conf +root=campus.test. portal.campus.test. A
 
 ## নেটওয়ার্ক মোড (ঐচ্ছিক) LAN বা VPS
 
-এই অংশে তিনটি ল্যাব জোনের DNS endpoint নির্দিষ্ট IPv4 client-এর জন্য খোলা হবে। [Remote config ফোল্ডারে](../config/remote/README.md) সম্পূর্ণ নমুনা ও দূরের browser থেকে dashboard খোলার নির্দেশনা আছে। টিমমেটরা নিজের মেশিন থেকে `dig @$SERVER_IP` দিয়ে সরাসরি query করবে। `AAAA` রেকর্ডও এই IPv4 সংযোগে দেখা যাবে। VPS-এ private network বা VPN দিয়ে ডেমো করো। Public IP দিয়ে করলে অনুমোদিত client-এর source IP-তে access সীমিত রাখো।
+এই অংশে তিনটি ল্যাব জোনের DNS endpoint নির্দিষ্ট IPv4 client-এর জন্য খোলা হবে। [লোকাল ও রিমোট config গাইডে](../config/README.md) মোড বদলানোর লাইন ও দূরের browser থেকে dashboard খোলার নির্দেশনা আছে। টিমমেটরা নিজের মেশিন থেকে `dig @$SERVER_IP` দিয়ে সরাসরি query করবে। `AAAA` রেকর্ডও এই IPv4 সংযোগে দেখা যাবে। VPS-এ private network বা VPN দিয়ে ডেমো করো। Public IP দিয়ে করলে অনুমোদিত client-এর source IP-তে access সীমিত রাখো।
 
 শুরুর আগে সার্ভারে ধাপ ১–৮ শেষ করো এবং `127.0.0.1`-এ লোকাল ডেমো চলছে কি না দেখে নাও। কমান্ড চালানোর আগে Server ও Client আলাদা করে চিনে নাও।
 
@@ -463,14 +470,14 @@ VPN-এর ভেতর দিয়ে DNS query গেলে public interface-
 sudo nano /etc/bind/campus-dns.options.conf
 ```
 
-`listen-on` (port 53) আর `allow-query` লাইন বদলাও। Port `8053`-এর listener loopback-এই রাখো। আগের সেটআপে ওই directives মূল `/etc/bind/named.conf.options`-এ থাকলে সেখানেই edit করো। `127.0.0.1` রেখে দাও, যাতে সার্ভারের লোকাল ডেমো চলতে থাকে। অন্য কোনো লাইন বদলাবে না। `recursion no;` ও `allow-transfer { none; };` যেমন আছে তেমনই থাকবে।
+**Local mode**-এর দুইটি লাইন `//` দিয়ে comment করো। **Remote mode**-এর `listen-on` ও `allow-query` থেকে `//` সরিয়ে নিজের IP বসাও। Port `8053`-এর listener loopback-এই রাখো। আগের সেটআপে ওই directives মূল `/etc/bind/named.conf.options`-এ থাকলে সেখানেই edit করো। `127.0.0.1` রেখে দাও, যাতে সার্ভারের লোকাল ডেমো চলতে থাকে। অন্য কোনো লাইন বদলাবে না। `recursion no;` ও `allow-transfer { none; };` যেমন আছে তেমনই থাকবে।
 
 ```conf
     listen-on { 127.0.0.1; LISTEN_IP; };
     allow-query { 127.0.0.1; CLIENT_IP; };
 ```
 
-সম্পূর্ণ BIND config-এর জন্য [LAN/VPN নমুনা](../config/remote/campus-dns.options.conf) দেখো। যেমন সেখানে server IP `192.168.1.50` এবং client IP `192.168.1.60`। নিজের IP দিয়ে শুধু সংশ্লিষ্ট দুইটি লাইন বদলাও।
+সম্পূর্ণ BIND config-এর জন্য [একই BIND config-এর Remote mode অংশ](../config/bind/campus-dns.options.conf#L5-L9) দেখো। যেমন সেখানে server IP `192.168.1.50` এবং client IP `192.168.1.60`। নিজের IP দিয়ে শুধু সংশ্লিষ্ট দুইটি লাইন বদলাও।
 
 একাধিক client হলে প্রতিটির পরে `;` দাও, যেমন `allow-query { 127.0.0.1; 192.168.1.60; 192.168.1.61; };`। নিজের LAN-এর সব মেশিনকে দিতে চাইলে `192.168.1.0/24` লেখো। VPS-এ `any` বা বড় public range কখনো দিও না। `Ctrl+O`, `Enter`, তারপর `Ctrl+X` দিয়ে সেভ করে বের হও।
 
@@ -548,7 +555,7 @@ dig @$SERVER_IP campus.test. AXFR
 
 ### দ্বিতীয় মেশিনে dashboard খোলো
 
-SSH tunnel দিয়ে Ubuntu server-এর dashboard ব্যবহার করা যায়। একই private LAN বা VPN-এ চাইলে Nginx-এ client IP allowlist যোগ করে সরাসরি server IP-র port `8080` খুলতে পারো। দুই পদ্ধতির কনফিগ ও পরীক্ষা [Remote dashboard গাইডে](../config/remote/README.md) আছে।
+SSH tunnel দিয়ে Ubuntu server-এর dashboard ব্যবহার করা যায়। একই private LAN বা VPN-এ চাইলে Nginx-এ client IP allowlist যোগ করে সরাসরি server IP-র port `8080` খুলতে পারো। দুই পদ্ধতির কনফিগ ও পরীক্ষা [Remote dashboard গাইডে](../config/README.md) আছে।
 
 ### ঙ. দ্বিতীয় মেশিনে DNSSEC যাচাই
 
@@ -618,9 +625,9 @@ Ubuntu 24.04 ও BIND 9.18 দিয়ে আলাদা নেটওয়া
 
 ### আবার শুধু লোকাল মোডে ফেরা (Server)
 
-Nginx-এর private `8080` listener যোগ করে থাকলে [Remote dashboard গাইডের শেষ ধাপ](../config/remote/README.md#direct-dashboard) দিয়ে সেটি সরাও।
+Nginx-এর private `8080` listener যোগ করে থাকলে [Remote dashboard গাইডের শেষ ধাপ](../config/README.md#direct-dashboard) দিয়ে সেটি সরাও।
 
-`/etc/bind/campus-dns.options.conf`-এ (আগের সেটআপে `/etc/bind/named.conf.options`-এ) দুটো লাইন আবার `listen-on { 127.0.0.1; };` ও `allow-query { 127.0.0.1; };` করো। তারপর `sudo named-checkconf -z` ও `sudo rndc reconfig` চালাও। Zone file-এ `ns1`-কে `127.0.0.1` করে serial এক বাড়াও এবং `sudo named-checkconf -z` ও `sudo rndc reload campus.test` চালাও। Firewall-এ এই ল্যাবের জন্য যোগ করা DNS rule-গুলো সরাও। UFW-এর ক্ষেত্রে `sudo ufw status numbered` দেখে সংশ্লিষ্ট rule-এর নম্বর নিশ্চিত করে `sudo ufw delete NUMBER` চালাও। একাধিক rule থাকলে নম্বর প্রতিবার নতুন করে চেক করো। VPS-এ এই ল্যাবের জন্য যোগ করা cloud DNS rule-ও সরাও।
+`/etc/bind/campus-dns.options.conf`-এ (আগের সেটআপে `/etc/bind/named.conf.options`-এ) Remote mode-এর দুইটি লাইন comment করে Local mode-এর `listen-on { 127.0.0.1; };` ও `allow-query { 127.0.0.1; };` আবার সক্রিয় করো। তারপর `sudo named-checkconf -z` ও `sudo rndc reconfig` চালাও। Zone file-এ `ns1`-কে `127.0.0.1` করে serial এক বাড়াও এবং `sudo named-checkconf -z` ও `sudo rndc reload campus.test` চালাও। Firewall-এ এই ল্যাবের জন্য যোগ করা DNS rule-গুলো সরাও। UFW-এর ক্ষেত্রে `sudo ufw status numbered` দেখে সংশ্লিষ্ট rule-এর নম্বর নিশ্চিত করে `sudo ufw delete NUMBER` চালাও। একাধিক rule থাকলে নম্বর প্রতিবার নতুন করে চেক করো। VPS-এ এই ল্যাবের জন্য যোগ করা cloud DNS rule-ও সরাও।
 
 ## সমস্যা হলে কী দেখবে
 

@@ -1,9 +1,9 @@
 # Campus DNS Lab
 
-Ubuntu-তে BIND 9 দিয়ে authoritative DNS server ও DNSSEC সেটআপের OS project। ল্যাবে `campus.test`, `library.test` এবং `192.0.2.0/24`-এর reverse zone আছে। Dashboard থেকে domain ও record type বেছে BIND-এর আসল DNS response দেখা যায়। Browser-এর DNS-over-HTTP request Nginx থেকে সরাসরি BIND-এ যায়।
+Ubuntu-তে BIND 9 দিয়ে authoritative DNS server ও DNSSEC সেটআপের OS project। ল্যাবে `campus.test`, `library.test` এবং `192.0.2.0/24`-এর reverse zone আছে। Dashboard থেকে domain name ও record type বেছে BIND-এর আসল DNS response দেখা যায়। লোকাল ও রিমোট চালুর লাইন একই config ফাইলে আছে। Browser-এর DNS-over-HTTP request Nginx থেকে সরাসরি BIND-এ যায়।
 
 - [Ubuntu-তে ধাপে ধাপে সম্পূর্ণ সেটআপ](setup/README.md)
-- [LAN, VPN ও VPS কনফিগ](config/remote/README.md)
+- [LAN, VPN ও VPS কনফিগ](config/README.md)
 - [প্রতিটি DNS record type-এর কাজ ও ডেমো query](setup/records.md)
 - [BIND config ও zone file-এর লাইন ধরে ব্যাখ্যা](config/bind/README.md)
 - [Nginx config-এর লাইন ধরে ব্যাখ্যা](config/nginx/README.md)
@@ -31,6 +31,5 @@ Terminal-এর `dig` ও `delv` সরাসরি BIND-এর `53` port ব্
 | [setup/](setup/) | Ubuntu সেটআপ, যাচাই, ডেমো ও record reference |
 | [config/bind/](config/bind/) | BIND settings, তিনটি zone file ও লাইন ধরে ব্যাখ্যা |
 | [config/nginx/](config/nginx/) | Port `8080`-এর Nginx site config |
-| [config/remote/](config/remote/) | LAN, VPN ও VPS-এর BIND এবং dashboard কনফিগের নমুনা |
 | [frontend/](frontend/) | Browser dashboard ও DNS message পড়ার JavaScript |
 | [docs/images/](docs/images/) | Ubuntu সেটআপ ও ডেমোর আসল স্ক্রিনশট |

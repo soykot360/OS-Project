@@ -1,6 +1,6 @@
 // Encode DNS queries and read BIND's binary HTTP responses (RFC 1035 and RFC 8484).
 const DNS_TYPES = {
-  A: 1, NS: 2, CNAME: 5, SOA: 6, PTR: 12, HINFO: 13, MX: 15, TXT: 16, RP: 17,
+  A: 1, NS: 2, CNAME: 5, SOA: 6, HINFO: 13, MX: 15, TXT: 16, RP: 17,
   AAAA: 28, LOC: 29, SRV: 33, NAPTR: 35, CERT: 37, DNAME: 39, DS: 43, SSHFP: 44,
   IPSECKEY: 45, RRSIG: 46, NSEC: 47, DNSKEY: 48, DHCID: 49, NSEC3: 50, NSEC3PARAM: 51,
   TLSA: 52, SMIMEA: 53, OPENPGPKEY: 61, CSYNC: 62, ZONEMD: 63, SVCB: 64, HTTPS: 65,
@@ -11,23 +11,11 @@ const DNS_STATUSES = ['NOERROR', 'FORMERR', 'SERVFAIL', 'NXDOMAIN', 'NOTIMP', 'R
 const encoder = new TextEncoder();
 const decoder = new TextDecoder();
 
-function queryName(input, type) {
+function queryName(input) {
   const name = input.trim().replace(/\.$/, '').toLowerCase();
-  if (type === 'PTR') {
-    const parts = name.split('.');
-    if (parts.length === 4 && parts.every(part => /^\d{1,3}$/.test(part) && Number(part) < 256)) {
-      return `${parts.map(Number).reverse().join('.')}.in-addr.arpa`;
-    }
-    if (name.includes(':')) {
-      const address = new URL(`http://[${name}]/`).hostname.slice(1, -1);
-      const [start, end] = address.split('::');
-      const left = start ? start.split(':') : [];
-      const right = end ? end.split(':') : [];
-      const blocks = [...left, ...Array(8 - left.length - right.length).fill('0'), ...right];
-      return `${blocks.map(block => block.padStart(4, '0')).join('').split('').reverse().join('.')}.ip6.arpa`;
-    }
-  }
-  if (!name || name.length > 253 || !name.split('.').every(label => /^[a-z0-9_-]{1,63}$/.test(label))) {
+  const labels = name.split('.');
+  const lastLabel = labels.at(-1);
+  if (name.length > 253 || !labels.every(label => /^[a-z0-9_-]{1,63}$/.test(label)) || /^\d+$/.test(lastLabel)) {
     throw new Error('Enter a valid DNS name from the lab.');
   }
   return name;
@@ -36,10 +24,10 @@ function queryName(input, type) {
 function encodeQuery(input, type, dnssec) {
   const match = /^TYPE(\d{1,5})$/.exec(type);
   const code = match ? Number(match[1]) : DNS_TYPES[type];
-  if (!Number.isInteger(code) || code < 1 || code > 65534 || [41, 249, 250, 251, 252, 253, 254, 255].includes(code)) {
+  if (!Number.isInteger(code) || code < 1 || code > 65534 || [12, 41, 249, 250, 251, 252, 253, 254, 255].includes(code)) {
     throw new Error('Choose a DNS record type or enter its IANA type number.');
   }
-  const name = queryName(input, DNS_NAMES[code] || type);
+  const name = queryName(input);
   const question = name.split('.').flatMap(label => [label.length, ...encoder.encode(label)]);
   const header = [0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, Number(dnssec)];
   const opt = dnssec ? [0, 0, 41, 4, 208, 0, 0, 128, 0, 0, 0] : [];
@@ -102,7 +90,7 @@ function decodeReply(buffer) {
         return bestStart < 0 ? blocks.join(':')
           : `${blocks.slice(0, bestStart).join(':')}::${blocks.slice(bestStart + bestLength).join(':')}`;
       }
-      case 'NS': case 'CNAME': case 'PTR': case 'DNAME': return names(start);
+      case 'NS': case 'CNAME': case 'DNAME': return names(start);
       case 'MX': return `${u16(start)} ${names(start + 2)}`;
       case 'SRV': return `${u16(start)} ${u16(start + 2)} ${u16(start + 4)} ${names(start + 6)}`;
       case 'SOA': {

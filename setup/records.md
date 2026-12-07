@@ -15,7 +15,14 @@ Dashboard-এর **Domain name** ও **Record type** থেকে নিচে�
 | `TXT` | সাধারণ text বা service verification-এর তথ্য রাখে। | `library.test` → `"Library DNS Lab"` |
 | `SRV` | নির্দিষ্ট service-এর host, port, priority ও weight জানায়। | `_sip._tcp.campus.test` → `10 5 5060 portal.campus.test.` |
 | `CAA` | কোন certificate authority ডোমেইনের certificate ইস্যু করতে পারবে জানায়। | `campus.test` → `0 issue ";"`, যা issuance নিষিদ্ধ করে |
-| `PTR` | Reverse DNS-এ IP ঠিকানা থেকে host name দেয়। | `192.0.2.30` → `catalog.library.test.` |
+
+## Terminal-এ reverse lookup
+
+`PTR` IP থেকে host name দেয়। Ubuntu Terminal-এ চালাও। উত্তর `catalog.library.test.` আসবে।
+
+```bash
+dig @127.0.0.1 -x 192.0.2.30 +short
+```
 
 ## DNSSEC রেকর্ড
 

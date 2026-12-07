@@ -17,6 +17,8 @@ Repo-র [campus-dns-dashboard.conf](campus-dns-dashboard.conf) Ubuntu-তে `/
 | [২২](campus-dns-dashboard.conf#L22) | `grpc_read_timeout 5s` | BIND থেকে পরপর দুইটি read-এর মধ্যে সর্বোচ্চ ৫ সেকেন্ড অপেক্ষা করে। |
 | [২৫–২৮](campus-dns-dashboard.conf#L25-L28) | শেষ `location /` ও `return 404` | অন্য path-এ `404` দেয় ও site block শেষ করে। |
 
+Private LAN বা VPN থেকে সরাসরি dashboard খুলতে [remote Nginx snippet](../remote/README.md#direct-dashboard) যোগ করো। VPS-এ SSH tunnel দিয়েও এই site খোলা যায়।
+
 ## কোন port কোথায়
 
 | Port | ব্যবহার |

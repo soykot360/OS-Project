@@ -380,7 +380,7 @@ delv @127.0.0.1 -a campus-trust.conf +root=campus.test. portal.campus.test. A
 
 ## নেটওয়ার্ক মোড (ঐচ্ছিক) LAN বা VPS
 
-এই অংশে `campus.test` জোনের IPv4 DNS endpoint নির্দিষ্ট client-এর জন্য খোলা হবে। টিমমেটরা নিজের মেশিন থেকে `dig @$SERVER_IP` দিয়ে সরাসরি query করবে। `AAAA` রেকর্ডও এই IPv4 সংযোগে দেখা যাবে। VPS-এ private network বা VPN দিয়ে ডেমো করো। Public IP দিয়ে করলে অনুমোদিত client-এর source IP-তে access সীমিত রাখো।
+এই অংশে তিনটি ল্যাব জোনের DNS endpoint নির্দিষ্ট IPv4 client-এর জন্য খোলা হবে। [Remote config ফোল্ডারে](../config/remote/README.md) সম্পূর্ণ নমুনা ও দূরের browser থেকে dashboard খোলার নির্দেশনা আছে। টিমমেটরা নিজের মেশিন থেকে `dig @$SERVER_IP` দিয়ে সরাসরি query করবে। `AAAA` রেকর্ডও এই IPv4 সংযোগে দেখা যাবে। VPS-এ private network বা VPN দিয়ে ডেমো করো। Public IP দিয়ে করলে অনুমোদিত client-এর source IP-তে access সীমিত রাখো।
 
 শুরুর আগে সার্ভারে ধাপ ১–৮ শেষ করো এবং `127.0.0.1`-এ লোকাল ডেমো চলছে কি না দেখে নাও। কমান্ড চালানোর আগে Server ও Client আলাদা করে চিনে নাও।
 
@@ -470,12 +470,7 @@ sudo nano /etc/bind/campus-dns.options.conf
     allow-query { 127.0.0.1; CLIENT_IP; };
 ```
 
-LAN-এর উদাহরণ:
-
-```conf
-    listen-on { 127.0.0.1; 192.168.1.50; };
-    allow-query { 127.0.0.1; 192.168.1.60; };
-```
+সম্পূর্ণ BIND config-এর জন্য [LAN/VPN নমুনা](../config/remote/campus-dns.options.conf) দেখো। যেমন সেখানে server IP `192.168.1.50` এবং client IP `192.168.1.60`। নিজের IP দিয়ে শুধু সংশ্লিষ্ট দুইটি লাইন বদলাও।
 
 একাধিক client হলে প্রতিটির পরে `;` দাও, যেমন `allow-query { 127.0.0.1; 192.168.1.60; 192.168.1.61; };`। নিজের LAN-এর সব মেশিনকে দিতে চাইলে `192.168.1.0/24` লেখো। VPS-এ `any` বা বড় public range কখনো দিও না। `Ctrl+O`, `Enter`, তারপর `Ctrl+X` দিয়ে সেভ করে বের হও।
 
@@ -551,6 +546,10 @@ dig @$SERVER_IP campus.test. AXFR
 
 প্রথমটিতে `status: REFUSED` মানে recursion বন্ধ। দ্বিতীয়টিতে `Transfer failed.` মানে zone transfer বন্ধ।
 
+### দ্বিতীয় মেশিনে dashboard খোলো
+
+SSH tunnel দিয়ে Ubuntu server-এর dashboard ব্যবহার করা যায়। একই private LAN বা VPN-এ চাইলে Nginx-এ client IP allowlist যোগ করে সরাসরি server IP-র port `8080` খুলতে পারো। দুই পদ্ধতির কনফিগ ও পরীক্ষা [Remote dashboard গাইডে](../config/remote/README.md) আছে।
+
 ### ঙ. দ্বিতীয় মেশিনে DNSSEC যাচাই
 
 ধাপ ৬-এ সার্ভারে যে `campus-trust.conf` বানিয়েছ, তাতে শুধু সার্ভারের public DNSKEY আছে। **Server**-এ `OS-Project` ফোল্ডার থেকে ফাইলটি দেখো।
@@ -618,6 +617,8 @@ delv @$SERVER_IP -a campus-trust.conf +root=campus.test. portal.campus.test. A
 Ubuntu 24.04 ও BIND 9.18 দিয়ে আলাদা নেটওয়ার্কে অনুমোদিত ও অননুমোদিত client পরীক্ষা করা হয়েছে। Ubuntu 26.04 ও BIND 9.20-এ লোকাল ডেমো পরীক্ষা করা হয়েছে। VPS-এর NAT ও firewall নিয়ম আলাদা ল্যাব নেটওয়ার্কে যাচাই করা হয়েছে। নিজস্ব VPS-এ ডেমোর আগে provider-এর firewall দিয়ে একই client query চালাও।
 
 ### আবার শুধু লোকাল মোডে ফেরা (Server)
+
+Nginx-এর private `8080` listener যোগ করে থাকলে [Remote dashboard গাইডের শেষ ধাপ](../config/remote/README.md#direct-dashboard) দিয়ে সেটি সরাও।
 
 `/etc/bind/campus-dns.options.conf`-এ (আগের সেটআপে `/etc/bind/named.conf.options`-এ) দুটো লাইন আবার `listen-on { 127.0.0.1; };` ও `allow-query { 127.0.0.1; };` করো। তারপর `sudo named-checkconf -z` ও `sudo rndc reconfig` চালাও। Zone file-এ `ns1`-কে `127.0.0.1` করে serial এক বাড়াও এবং `sudo named-checkconf -z` ও `sudo rndc reload campus.test` চালাও। Firewall-এ এই ল্যাবের জন্য যোগ করা DNS rule-গুলো সরাও। UFW-এর ক্ষেত্রে `sudo ufw status numbered` দেখে সংশ্লিষ্ট rule-এর নম্বর নিশ্চিত করে `sudo ufw delete NUMBER` চালাও। একাধিক rule থাকলে নম্বর প্রতিবার নতুন করে চেক করো। VPS-এ এই ল্যাবের জন্য যোগ করা cloud DNS rule-ও সরাও।
 

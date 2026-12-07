@@ -1,9 +1,9 @@
 # Campus DNS Lab
 
-Ubuntu-তে BIND 9 দিয়ে একটি DNS server সেটআপের OS project। একটাই ল্যাব জোন `campus.test`। ডেমোতে `A`, `AAAA`, `CNAME`, `MX` এবং DNSSEC signature যাচাই দেখানো হবে।
+Ubuntu-তে BIND 9 দিয়ে একটি public DNS server সেটআপের OS project। একটাই ল্যাব জোন `campus.test`। ডেমোতে `A`, `AAAA`, `CNAME`, `MX` এবং DNSSEC signature যাচাই দেখানো হবে।
 
 - [পাঁচ সদস্যের কাজ ও ধাপে ধাপে Ubuntu setup](setup/README.md)
-- [Local ও Public config](config/README.md)
+- [Public server ও firewall config](config/README.md)
 - [চারটি DNS record-এর কাজ ও test command](setup/records.md)
 - [BIND config ও zone file](config/bind/README.md)
 - [Nginx ও dashboard code](config/nginx/README.md) · [HTML ও JavaScript](frontend/README.md)
@@ -27,4 +27,4 @@ Ubuntu-তে BIND 9 দিয়ে একটি DNS server সেটআপে�
 | [frontend/](frontend/) | Browser dashboard ও DNS message পড়ার JavaScript |
 | [docs/images/](docs/images/) | Ubuntu-তে নেওয়া ডেমোর স্ক্রিনশট |
 
-লোকাল সেটআপ শেষে [127.0.0.1:8080](http://127.0.0.1:8080/) থেকে হাতে lookup করা যাবে। Browser-এর query Nginx হয়ে BIND-এ যায়। Terminal-এর `dig` ও `delv` সরাসরি BIND-এর port `53` ব্যবহার করে।
+সেটআপ শেষে অন্য মেশিনের browser থেকে server-এর public IPv4-র port `8080`-এ dashboard খুলে lookup করা যাবে। Browser-এর query Nginx হয়ে BIND-এ যায়। Terminal-এর `dig` ও `delv` সরাসরি BIND-এর port `53` ব্যবহার করে।

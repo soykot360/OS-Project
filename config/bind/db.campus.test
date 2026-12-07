@@ -12,5 +12,5 @@ $TTL 60
 @       IN AAAA  2001:db8::10
 @       IN MX    10 mail.campus.test.
 www     IN CNAME campus.test.
-ns1     IN A     127.0.0.1
+ns1     IN A     192.0.2.10
 mail    IN A     192.0.2.20

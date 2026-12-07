@@ -1,82 +1,38 @@
-# Local ও Public কনফিগ
+# Public Ubuntu server-এর কনফিগ
 
-| মোড | BIND | Nginx |
+VPS বা সার্ভারের **public IPv4** দিয়ে টিমমেটরা বাইরে থেকে DNS query করবে ও dashboard খুলবে। Provider-এর panel থেকে ঠিকানাটি নাও। নিচের `203.0.113.10` উদাহরণ, নিজের public IP বসাও।
+
+| কাজ | Repo-র config | বাইরে থেকে ব্যবহৃত port |
 |---|---|---|
-| **Local** (ডিফল্ট) | `127.0.0.1:53`, UDP/TCP | `127.0.0.1:8080` |
-| **Public** | Loopback ও নির্বাচিত server interface-এ UDP/TCP `53`। দূরের client `campus.test` query করতে পারে। | Loopback ও নির্বাচিত interface-এ HTTP `8080`। |
+| BIND DNS query | [campus-dns.options.conf](bind/campus-dns.options.conf) | UDP এবং TCP `53` |
+| Browser dashboard | [campus-dns-dashboard.conf](nginx/campus-dns-dashboard.conf) | TCP `8080` |
 
-একই [BIND options](bind/campus-dns.options.conf) ও [Nginx site config](nginx/campus-dns-dashboard.conf)-এ দুই মোডের লাইন আছে। BIND-এর dashboard endpoint `8053` দুই মোডেই loopback-এ থাকে। BIND recursion ও zone transfer বন্ধ রাখে এবং পুনরাবৃত্ত UDP response-এর হার সীমিত করে। [ISC BIND response rate limiting](https://bind9.readthedocs.io/en/v9.18.30/reference.html)
-
-## Local মোড
-
-[সেটআপ গাইড](../setup/README.md)-এর সদস্য ১–৫-এর ধাপ শেষ করো। BIND ও Nginx-এর config-এ **Local mode** সক্রিয় রাখো। একই মেশিনের browser-এ [127.0.0.1:8080](http://127.0.0.1:8080/) খোলো।
-
-Server আলাদা হলে এই local dashboard SSH tunnel দিয়েও দেখা যায়। Client-এ `USER` ও `SERVER_IP` নিজের ঠিকানা দিয়ে বদলে চালাও।
-
-```bash
-ssh -o ExitOnForwardFailure=yes -N -L 127.0.0.1:18081:127.0.0.1:8080 USER@SERVER_IP
-```
-
-Terminal খোলা রেখে client-এর browser-এ [127.0.0.1:18081](http://127.0.0.1:18081/) খোলো।
+দুই listener config-এ চালু আছে। BIND শুধু configured জোনের authoritative উত্তর দেয়। Recursion ও zone transfer বন্ধ আছে। Nginx থেকে BIND-এ যাওয়ার HTTP port `8053` শুধু সার্ভারের ভেতরে ব্যবহৃত হয়।
 
 <a name="public-mode"></a>
 
-## Public মোড
+## Public IP বসাও ও firewall খুলে দাও
 
-প্রথমে Local মোডে কাজ করছে কি না দেখে নাও। Server-এ `ip -4 -br addr` চালাও।
-
-| নাম | কী বসবে |
-|---|---|
-| `LISTEN_IP` | Server-এর যে interface-এ request আসবে তার IPv4। VPS-এর public IP যদি NAT দিয়ে আসে, এই মানটি সাধারণত VM-এর private IPv4। |
-| `SERVER_IP` | বাইরে থেকে client যে public IPv4-এ পৌঁছাবে। সরাসরি LAN-এ পরীক্ষা করলে server-এর LAN IPv4। |
-
-Config-এ `192.0.2.50` হলো উদাহরণ। ওই জায়গায় `LISTEN_IP` বসাও।
-
-1. **BIND** — `sudo nano /etc/bind/campus-dns.options.conf` চালাও। **Local mode**-এর `listen-on` ও `allow-query`-এ `//` যোগ করো। **Public mode**-এ ওই দুইটি লাইনের `//` সরাও ও interface IP বসাও। `allow-query { any; };` ল্যাবের authoritative records বাইরে থেকে query করতে দেয়।
-
-2. **Nginx** — `sudo nano /etc/nginx/sites-available/campus-dns-dashboard` চালাও। Public অংশের `listen 192.0.2.50:8080;` থেকে `#` সরিয়ে interface IP বসাও। Loopback listener সক্রিয় রাখো। আগের আলাদা access snippet ব্যবহার করলে পুরোনো `include` লাইন সরাও। Dashboard endpoint প্রতি client IP-এর lookup rate সীমিত করে। [NGINX request limiting](https://nginx.org/en/docs/http/ngx_http_limit_req_module.html)
-
-3. **জোনের name server ঠিকানা বসাও।** `sudo nano /var/lib/bind/campus-dns/db.campus.test` চালিয়ে `ns1 IN A`-এর ঠিকানায় `SERVER_IP` দাও এবং SOA serial এক বাড়াও। এতে client জোনের name server-এর ব্যবহারযোগ্য ঠিকানা পাবে। `campus.test`-এর ডেমো `A`-এর মান `192.0.2.10` রাখতে পারো।
-
-4. **Config যাচাই করে reload দাও।**
+1. [সেটআপ গাইডের সদস্য ২](../setup/README.md#bind-config)-এর মতো চালু zone file-এ `campus.test` এবং `ns1.campus.test`-এর `A` রেকর্ডে নিজের public IPv4 বসাও। বিদ্যমান জোন edit করলে SOA serial এক বাড়িয়ে জোন reload করো।
+2. VPS provider-এর firewall বা security group-এ **UDP 53**, **TCP 53** এবং **TCP 8080**-এর IPv4 inbound allow করো। SSH-এর চালু rule রেখে দাও। Ubuntu-তে UFW সক্রিয় থাকলে সেখানেও একই port allow করো।
 
    ```bash
-   sudo named-checkconf -z
-   sudo nginx -t
+   sudo ufw status
+   sudo ufw allow 53/udp
+   sudo ufw allow 53/tcp
+   sudo ufw allow 8080/tcp
    ```
 
-   দুইটি check সফল হলে চালাও।
+   Public DNS ও dashboard-এর জন্য এই তিনটি protocol/port-ই লাগে। [Ubuntu firewall guide](https://ubuntu.com/server/docs/how-to/security/firewalls/)
+3. [সদস্য ২](../setup/README.md#bind-config) ও [সদস্য ৫](../setup/README.md#dashboard-install)-এর config check শেষে **অন্য মেশিন থেকে** test করো।
 
    ```bash
-   sudo rndc reconfig
-   sudo rndc reload campus.test
-   sudo systemctl reload nginx
-   sudo ss -lntu 'sport = :53 or sport = :8080'
-   ```
-
-5. **Port খুলে দাও।** Existing host firewall ও VPS provider firewall-এ Public DNS-এর জন্য UDP/TCP `53` এবং dashboard-এর জন্য TCP `8080` allow করো। Router বা VPS NAT থাকলে public port-গুলো server interface-এ forward করো। UFW চালু থাকলে উদাহরণটি `LISTEN_IP` দিয়ে চালাও। [Ubuntu firewall guide](https://ubuntu.com/server/docs/how-to/security/firewalls/)
-
-   ```bash
-   sudo ufw allow to LISTEN_IP port 53 proto udp
-   sudo ufw allow to LISTEN_IP port 53 proto tcp
-   sudo ufw allow to LISTEN_IP port 8080 proto tcp
-   sudo ufw status numbered
-   ```
-
-6. **অন্য মেশিন থেকে পরীক্ষা করো।** নিচের উদাহরণে public `SERVER_IP` বসাও।
-
-   ```bash
-   SERVER_IP=192.0.2.50
+   SERVER_IP=203.0.113.10
    dig @"$SERVER_IP" campus.test. A +notcp +short
    dig @"$SERVER_IP" campus.test. A +tcp +short
-   dig @"$SERVER_IP" ns1.campus.test. A +short
    curl -fsSI "http://$SERVER_IP:8080/"
    ```
 
-   প্রথম দুটি DNS query-তে `192.0.2.10`, `ns1` query-তে server IP এবং HTTP-তে `200 OK` দেখবে। Browser-এ `http://SERVER_IP:8080/` খুলে চারটি lookup দেখাও। DNSSEC যাচাই করতে client-এ `campus-trust.conf` নিয়ে [সদস্য ৪-এর delv কমান্ড](../setup/README.md#dnssec)-এ `@127.0.0.1`-এর জায়গায় server address বসাও।
+   দুই DNS query-তে বসানো public IPv4 এবং HTTP-তে `200 OK` দেখবে। Browser-এ `http://SERVER_IP:8080/` লিখে public IP বসিয়ে dashboard খোলো।
 
-`campus.test` একটি ল্যাবের নাম। বাইরে থেকে `dig @SERVER_IP` দিয়ে এই authoritative server-কে সরাসরি query করা যায়। [RFC 2606](https://www.rfc-editor.org/rfc/rfc2606)
-
-### আবার Local মোডে ফেরা
-
-BIND-এর Public দুইটি লাইন ও Nginx-এর Public listener comment করো। BIND-এর Local দুইটি লাইন সক্রিয় করে config check ও reload দাও। চালু zone file-এ `ns1` আবার `127.0.0.1` করে serial বাড়িয়ে জোন reload করো। এরপর এই ল্যাবের জন্য যোগ করা public firewall ও NAT rules সরাও।
+`campus.test` একটি পরীক্ষার নাম। এই server-এর public IP-কে সরাসরি target করে DNS query করা হয়। DNSSEC যাচাইয়ের জন্য নিজের জোনের public trust anchor ব্যবহার করো। [RFC 2606](https://www.rfc-editor.org/rfc/rfc2606)

@@ -68,25 +68,47 @@ Repo-তে এটি শুরুর zone file। Ubuntu-তে চালু �
 
 ## `db.library.test` — দ্বিতীয় forward জোন
 
-| লাইন | কাজ |
-|---|---|
-| ১–২ | `library.test.` origin ও ৬০ সেকেন্ড TTL। |
-| ৩–৪ | `ns1.campus.test.`-কে primary এবং `hostmaster@library.test`-কে যোগাযোগের ঠিকানা হিসেবে SOA-তে রাখে। Serial ও timer এখানেই আছে। |
-| ৫–৬ | একই name server ঘোষণা করে ও `Library DNS Lab` TXT উত্তর দেয়। |
-| ৭–৮ | `catalog.library.test.`-এর IPv4 `192.0.2.30` ও IPv6 `2001:db8::30`। |
-| ৯ | `www.library.test.` থেকে `catalog.library.test.`-এর CNAME। |
+Ubuntu-তে চালু কপি `/var/lib/bind/campus-dns/db.library.test`।
+
+| লাইন | ফাইলে যা আছে | কী কাজ করে |
+|---|---|---|
+| [১](db.library.test#L1) | `$ORIGIN library.test.` | ছোট নামের শেষে `library.test.` যোগ করে। |
+| [২](db.library.test#L2) | `$TTL 60` | রেকর্ডের default TTL ৬০ সেকেন্ড করে। |
+| [৩](db.library.test#L3) | `@ IN SOA ns1.campus.test. hostmaster.library.test. (` | জোনের primary server ও `hostmaster@library.test` যোগাযোগের ঠিকানা ঘোষণা করে। |
+| [৪](db.library.test#L4) | `1 3600 600 604800 60 )` | SOA serial এবং refresh, retry, expire ও negative cache-এর মান রাখে। রেকর্ড বদলালে এই লাইনের প্রথম সংখ্যাটি বাড়াও। |
+| [৫](db.library.test#L5) | `@ IN NS ns1.campus.test.` | জোনের authoritative name server বলে। |
+| [৬](db.library.test#L6) | `@ IN TXT "Library DNS Lab"` | জোনের মূল নামের TXT উত্তর দেয়। |
+| [৭](db.library.test#L7) | `catalog IN A 192.0.2.30` | `catalog.library.test.`-এর IPv4 ঠিকানা। |
+| [৮](db.library.test#L8) | `catalog IN AAAA 2001:db8::30` | `catalog.library.test.`-এর IPv6 ঠিকানা। |
+| [৯](db.library.test#L9) | `www IN CNAME catalog.library.test.` | `www.library.test.`-কে catalog-এর alias করে। |
 
 ## `db.192.0.2` — IPv4 reverse জোন
 
-| লাইন | কাজ |
-|---|---|
-| ১–২ | `2.0.192.in-addr.arpa.` origin ও ৬০ সেকেন্ড TTL। |
-| ৩–৮ | Reverse জোনের primary name server, যোগাযোগের ঠিকানা, serial ও timer। |
-| ৯ | SOA ও বাকি রেকর্ড আলাদা করার ফাঁকা লাইন। |
-| ১০ | `ns1.campus.test.` authoritative name server। |
-| ১১–১৩ | `192.0.2.10`, `.20` এবং `.30` থেকে যথাক্রমে portal, mail ও library catalog-এর PTR। |
+Ubuntu-তে চালু কপি `/var/lib/bind/campus-dns/db.192.0.2`।
+
+| লাইন | ফাইলে যা আছে | কী কাজ করে |
+|---|---|---|
+| [১](db.192.0.2#L1) | `$ORIGIN 2.0.192.in-addr.arpa.` | `192.0.2.0/24`-এর reverse জোন। যেমন record name `30` থেকে `30.2.0.192.in-addr.arpa.` হয়। |
+| [২](db.192.0.2#L2) | `$TTL 60` | রেকর্ডের default TTL ৬০ সেকেন্ড করে। |
+| [৩](db.192.0.2#L3) | `@ IN SOA ns1.campus.test. hostmaster.campus.test. (` | Reverse জোনের primary name server ও যোগাযোগের ঠিকানা ঘোষণা করে। |
+| [৪](db.192.0.2#L4) | `1` | SOA serial। Reverse record বদলালে এই সংখ্যা বাড়াও। |
+| [৫](db.192.0.2#L5) | `3600` | Secondary server-এর refresh interval। |
+| [৬](db.192.0.2#L6) | `600` | Secondary server refresh-এ ব্যর্থ হলে আবার চেষ্টা করার interval। |
+| [৭](db.192.0.2#L7) | `604800` | Refresh ব্যর্থ হতে থাকলে secondary কতক্ষণ পুরোনো জোন ধরে রাখতে পারবে। |
+| [৮](db.192.0.2#L8) | `60 )` | Negative cache TTL-এর SOA মান এবং SOA block-এর শেষ। |
+| [৯](db.192.0.2#L9) | ফাঁকা লাইন | SOA ও বাকি রেকর্ড আলাদা করে। |
+| [১০](db.192.0.2#L10) | `@ IN NS ns1.campus.test.` | Reverse জোনের authoritative name server। |
+| [১১](db.192.0.2#L11) | `10 IN PTR portal.campus.test.` | `192.0.2.10` থেকে portal-এর নাম দেয়। |
+| [১২](db.192.0.2#L12) | `20 IN PTR mail.campus.test.` | `192.0.2.20` থেকে mail server-এর নাম দেয়। |
+| [১৩](db.192.0.2#L13) | `30 IN PTR catalog.library.test.` | `192.0.2.30` থেকে library catalog-এর নাম দেয়। |
 
 Reverse lookup ও dashboard-এর sample query একসঙ্গে দেখতে [রেকর্ড গাইড](../../setup/records.md) খোলো। [BIND zone file guide](https://bind9.readthedocs.io/en/v9.18.27/chapter3.html)
+
+## রেকর্ডের পরিবর্তন কীভাবে চালু হয়
+
+- Repo-তে `db.*` ফাইলগুলো প্রথম সেটআপের জন্য। চলমান ডেমোর data থাকে Ubuntu-র `/var/lib/bind/campus-dns/`-এ।
+- যে zone file বদলাবে, সেই ফাইলের SOA serial এক বাড়াও। `sudo named-checkconf -z` সফল হলে সংশ্লিষ্ট জোনে `sudo rndc reload campus.test` বা `sudo rndc reload library.test` চালাও। Reverse zone-এর নাম `2.0.192.in-addr.arpa`।
+- `dig` বা browser-এ নতুন value দেখো। DNSSEC-এর signed কপি BIND তৈরি করে। `delv`-এর trust file ও যাচাইয়ের কমান্ড [সেটআপ গাইডে](../../setup/README.md#dnssec) আছে।
 
 ## নেটওয়ার্ক মোডে কোন লাইন বদলায়
 

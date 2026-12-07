@@ -171,6 +171,8 @@ delv @127.0.0.1 -a campus-trust.conf +root=2.0.192.in-addr.arpa. 30.2.0.192.in-a
 
 `campus-trust.conf`-এ এই মেশিনের public DNSKEY থাকবে। BIND signing-এর private key `/var/lib/bind/campus-dns/`-এ রাখে। [BIND 9 DNSSEC Guide](https://bind9.readthedocs.io/en/v9.18.41/dnssec-guide.html)
 
+<a name="dashboard-install"></a>
+
 ## ৭. Dashboard ও Nginx config বসাও
 
 | Repo-র ফাইল | Ubuntu-তে যেখানে যাবে |
@@ -178,6 +180,8 @@ delv @127.0.0.1 -a campus-trust.conf +root=2.0.192.in-addr.arpa. 30.2.0.192.in-a
 | `frontend/index.html` | `/opt/campus-dns-dashboard/index.html` |
 | `frontend/dns.js` | `/opt/campus-dns-dashboard/dns.js` |
 | `config/nginx/campus-dns-dashboard.conf` | `/etc/nginx/sites-available/campus-dns-dashboard` |
+
+HTML ও JavaScript-এর অংশগুলো [dashboard code guide](../frontend/README.md)-এ আছে। Config-এর প্রতিটি directive [Nginx guide](../config/nginx/README.md)-এ ব্যাখ্যা করা হয়েছে।
 
 Ubuntu 24.04-এর Nginx `grpc_pass` দিয়ে BIND-এর HTTP/2 listener-এ DNS wire message relay করে। Browser `/dns-query`-তে query পাঠায় এবং BIND-এর response দেখায়। `8053` শুধু loopback-এ থাকে। [BIND listener configuration](https://bind9.readthedocs.io/en/v9.18.41/reference.html)
 

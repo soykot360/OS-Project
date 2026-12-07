@@ -5,8 +5,21 @@ Ubuntu-তে BIND 9 দিয়ে authoritative DNS server ও DNSSEC সে�
 - [Ubuntu-তে ধাপে ধাপে সম্পূর্ণ সেটআপ](setup/README.md)
 - [প্রতিটি DNS record type-এর কাজ ও ডেমো query](setup/records.md)
 - [BIND config ও zone file-এর লাইন ধরে ব্যাখ্যা](config/bind/README.md)
+- [Nginx config-এর লাইন ধরে ব্যাখ্যা](config/nginx/README.md)
+- [Dashboard-এর HTML ও JavaScript-এর কোন অংশ কী করে](frontend/README.md)
 
 একই Ubuntu মেশিনে BIND UDP ও TCP port `53`-এ চলে। সেটআপ শেষে Nginx dashboard [127.0.0.1:8080](http://127.0.0.1:8080/)-এ খুলবে। সম্পূর্ণ গাইডে Ubuntu-তে নেওয়া স্ক্রিনশট, পাঁচ সদস্যের ডেমো এবং LAN বা VPS-এর ধাপ আছে।
+
+## একটি lookup কীভাবে কাজ করে
+
+```text
+Browser (index.html + dns.js)
+  → POST /dns-query → Nginx (127.0.0.1:8080)
+  → BIND (127.0.0.1:8053) → চালু zone data
+  ← DNS response ← Nginx ← BIND
+```
+
+Terminal-এর `dig` ও `delv` সরাসরি BIND-এর `53` port ব্যবহার করে। Dashboard-এ BIND-এর DNS record ও signature দেখা যায়। Trust anchor দিয়ে signature যাচাই করে `delv`।
 
 ## Repo-র ফোল্ডার
 

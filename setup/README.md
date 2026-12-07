@@ -307,13 +307,12 @@ dig @"$SERVER_IP" library.test. A +tcp +short
 sudo nano /var/lib/bind/campus-dns/db.campus.test
 ```
 
-Server-এ বর্তমান `@ IN A` মান লিখে রাখো। সাময়িকভাবে `192.0.2.11` বসিয়ে SOA serial এক বাড়াও ও সেভ করো।
+Server-এ বর্তমান `@ IN A` মান লিখে রাখো। সাময়িকভাবে `192.0.2.11` বসাও এবং SOA serial এক বাড়াও। যেমন এখন `2` হলে `3` করে সেভ করো।
 
 ![আগের ডেমোতে zone IP ও serial edit](../docs/images/11-zone-edit.png)
 
 ```bash
-sudo named-checkconf -z
-sudo rndc reload campus.test
+sudo named-checkconf -z && sudo rndc reload campus.test
 ```
 
 Client-এর Terminal-এ চালাও।
@@ -326,7 +325,7 @@ dig @"$SERVER_IP" campus.test. A +short
 
 ![Zone reload-এর পরে নতুন IP](../docs/images/12-live-reload.png)
 
-ডেমো শেষে আগের public IPv4 ফিরিয়ে SOA serial আরও এক বাড়াও, config check ও reload করো।
+ডেমো শেষে আগের public IPv4 ফিরিয়ে আবার serial বাড়াও। যেমন edit-এর সময় `3` থাকলে এবার `4` দাও। তারপর একই config check ও reload চালাও।
 
 ![ডেমোর পরে IP ফিরিয়ে যাচাই](../docs/images/13-demo-reset.png)
 
@@ -337,7 +336,35 @@ dig @"$SERVER_IP" campus.test. A +short
 | `named-checkconf` ব্যর্থ | যে ফাইল ও line number দেখায় সেটি ঠিক করে আবার check করো। |
 | `dig` উত্তর পাচ্ছে না | `systemctl status named --no-pager` ও `sudo journalctl -u named -n 30 --no-pager`। |
 | `delv` validate করছে না | এই সার্ভারের public key দিয়ে `campus-trust.conf` বানিয়েছ কি না আর `RRSIG` আসছে কি না দেখো। |
-| Reload-এর পর পুরোনো IP | চালু zone file, বাড়ানো SOA serial ও `rndc reload campus.test`-এর ফল মিলিয়ে দেখো। |
+| Reload-এর পর পুরোনো IP | [SOA serial দেখে reload ঠিক করো](#soa-serial-reload)। |
+
+<a name="soa-serial-reload"></a>
+
+### ফাইলে নতুন IP আছে, DNS-এ পুরোনো IP আসছে
+
+পরীক্ষায় zone file-এ `192.0.2.10` ছিল, অথচ BIND আগের signed উত্তর `192.0.2.11` দিচ্ছিল। SOA serial `2`-তেই থাকায় reload log-এ `new serial (2) out of range` এসেছে।
+
+1. **Server-এ** চালু zone file ও serial দেখো।
+
+   ```bash
+   sudo rndc zonestatus campus.test
+   sudo journalctl -u named -n 30 --no-pager
+   ```
+
+   `files:`-এ যে zone file দেখায় সেটি খুলবে। `serial:` হলো source zone-এর serial। `signed serial:` BIND নিজে পরিচালনা করে। উদাহরণে source serial `2` আর signed serial `6` ছিল।
+2. চালু source file-এ `@ IN A`-তে চাওয়া IP রেখে file-এর SOA serial চালু **source serial**-এর চেয়ে বড় করো। উদাহরণে `2` থেকে `3` দিলেই চলবে। সেভ করে check ও reload করো।
+
+   ```bash
+   sudo named-checkconf -z && sudo rndc reload campus.test
+   ```
+
+3. **Client-এ** VPS-এর public IPv4 দিয়ে আবার query চালাও। `SERVER_IP` আগের ধাপের মতো বসানো থাকতে হবে।
+
+   ```bash
+   dig @"$SERVER_IP" campus.test. A +norecurse +short
+   ```
+
+   এবার `@ IN A`-এর IP আসবে। Reload command-এ `zone reload queued` মানে reload শুরু হওয়ার অনুরোধ গ্রহণ করেছে। শেষ ফল `dig` বা BIND log দিয়ে যাচাই করো।
 
 ![আগের ডেমোতে named আবার চালু করা](../docs/images/14-service-recovery.png)
 

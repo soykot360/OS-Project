@@ -10,7 +10,19 @@ Ubuntu 26.04 LTS বা 26.10-এ BIND 9 দিয়ে `campus.test` ও `libr
 | [৪](#dnssec) | **Hard** | BIND-এর `RRSIG`, নিজের public key দিয়ে trust anchor, `delv`-এ `fully validated`। |
 | [৫](#dashboard-install) | **Medium** | Public Nginx dashboard এবং IP বদলে আবার lookup। |
 
-**শুরুর আগে** VPS provider-এর panel থেকে server-এর public IPv4 নাও। SSH দিয়ে Ubuntu server-এ ঢুকে setup করো। প্যাকেজের জন্য ইন্টারনেট ও `sudo` লাগবে। নিচের স্ক্রিনশটগুলো আগের Ubuntu 24.04 LTS ডেমোর। কিছু ছবিতে পুরোনো file path বা `portal.campus.test` দেখা যায়। বর্তমান কমান্ডে `campus.test` ও `library.test` ব্যবহার করো। একই কমান্ড Ubuntu 24.04 LTS-এও চলে।
+<a name="ssh-access"></a>
+
+## শুরুর আগে — SSH দিয়ে Ubuntu server-এ ঢোকো
+
+VPS provider-এর panel থেকে server-এর public IPv4 নাও। নিজের কম্পিউটারের Terminal-এ `203.0.113.10`-এর জায়গায় আসল ঠিকানা বসিয়ে চালাও।
+
+```bash
+ssh -p 2202 dns@203.0.113.10
+```
+
+এখানে `dns` হলো server-এর SSH user এবং `2202` হলো SSH port। SSH ঢুকলে `whoami` চালিয়ে `dns` দেখো। নিচের setup commandগুলো ওই SSH session-এ চালাবে, যদি আলাদাভাবে Client-এ চালাতে বলা না হয়। প্যাকেজের জন্য Internet ও `sudo` লাগবে। [SSH ও public firewall ports](../config/README.md#public-mode)
+
+নিচের স্ক্রিনশটগুলো আগের Ubuntu 24.04 LTS ডেমোর। কিছু ছবিতে পুরোনো file path বা `portal.campus.test` দেখা যায়। বর্তমান কমান্ডে `campus.test` ও `library.test` ব্যবহার করো। একই কমান্ড Ubuntu 24.04 LTS-এও চলে।
 
 ```bash
 hostnamectl --static

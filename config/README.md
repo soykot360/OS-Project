@@ -4,17 +4,18 @@ VPS বা সার্ভারের **public IPv4** দিয়ে টিম
 
 | কাজ | Repo-র config | বাইরে থেকে ব্যবহৃত port |
 |---|---|---|
+| SSH দিয়ে server পরিচালনা | [`dns` user দিয়ে সংযোগ](../setup/README.md#ssh-access) | TCP `2202` |
 | BIND DNS query | [campus-dns.options.conf](bind/campus-dns.options.conf) | UDP এবং TCP `53` |
 | Browser dashboard | [campus-dns-dashboard.conf](nginx/campus-dns-dashboard.conf) | TCP `8080` |
 
-দুই listener config-এ চালু আছে। BIND `campus.test` ও `library.test`-এর authoritative উত্তর দেয়। Nginx `0.0.0.0:8080`-এ সব IPv4 interface-এ শোনে। Browser-এ server-এর public IP ব্যবহার করো। Recursion ও zone transfer বন্ধ আছে। Nginx থেকে BIND-এ যাওয়ার HTTP port `8053` শুধু সার্ভারের ভেতরে ব্যবহৃত হয়।
+DNS ও dashboard listener config-এ চালু আছে। BIND `campus.test` ও `library.test`-এর authoritative উত্তর দেয়। Nginx `0.0.0.0:8080`-এ সব IPv4 interface-এ শোনে। Browser-এ server-এর public IP ব্যবহার করো। Recursion ও zone transfer বন্ধ আছে। Nginx থেকে BIND-এ যাওয়ার HTTP port `8053` শুধু সার্ভারের ভেতরে ব্যবহৃত হয়।
 
 <a name="public-mode"></a>
 
 ## Public IP বসাও ও firewall খুলে দাও
 
 1. [সেটআপ গাইডের সদস্য ২](../setup/README.md#bind-config)-এর মতো চালু দুইটি zone file-এ মূল ডোমেইন ও `ns1`-এর `A` রেকর্ডে নিজের public IPv4 বসাও। বিদ্যমান জোন edit করলে SOA serial এক বাড়িয়ে জোন reload করো।
-2. VPS provider-এর firewall বা security group-এ **UDP 53**, **TCP 53** এবং **TCP 8080**-এর IPv4 inbound allow করো। SSH-এর চালু rule রেখে দাও। Ubuntu-তে UFW সক্রিয় থাকলে সেখানেও একই port allow করো।
+2. VPS provider-এর firewall বা security group-এ **UDP 53**, **TCP 53** এবং **TCP 8080**-এর IPv4 inbound allow করো। SSH-এর জন্য চালু **TCP 2202** rule রেখে দাও, যাতে `ssh -p 2202 dns@PUBLIC_IP` দিয়ে ঢোকা যায়। VPS firewall-এ সম্ভব হলে SSH access নিজের admin IP-তে সীমিত রাখো। Ubuntu-তে UFW সক্রিয় থাকলে DNS ও dashboard-এর ports সেখানেও allow করো।
 
    ```bash
    sudo ufw status

@@ -1,10 +1,18 @@
 # Campus DNS Lab
 
-Ubuntu-র সাধারণ BIND 9 সার্ভিস দিয়ে `campus.test` চালাব। শিক্ষককে IP, alias, mail record আর DNSSEC দেখাব। পুরো ডেমো একটা Ubuntu 24.04 LTS PC বা Ubuntu VM-এই হবে। প্রথমবার প্যাকেজ ইনস্টলের জন্য ইন্টারনেট ও `sudo` লাগবে।
+Ubuntu-র সাধারণ BIND 9 সার্ভিস দিয়ে `campus.test` চালাব। শিক্ষককে IP, alias, mail record আর DNSSEC দেখাব। ডিফল্ট ডেমো একটা Ubuntu PC বা Ubuntu VM-এই হবে। প্রথমবার প্যাকেজ ইনস্টলের জন্য ইন্টারনেট ও `sudo` লাগবে।
+
+Ubuntu 24.04 LTS (BIND 9.18) ও Ubuntu 26.04 LTS (BIND 9.20)-এ একই কমান্ড চলে। ল্যাবটা তিনভাবে চালানো যায়।
+
+| পরিবেশ | Server | Client | কোন ধাপ |
+|---|---|---|---|
+| ১. লোকাল ল্যাপটপ বা VM (ডিফল্ট) | এই মেশিন | একই মেশিন, `dig @127.0.0.1` | ধাপ ১–৭ |
+| ২. LAN সার্ভার | LAN-এর একটি Ubuntu মেশিন | একই নেটওয়ার্কের দ্বিতীয় মেশিন, `dig @$SERVER_IP` | ধাপ ১–৬, তারপর নিচের **নেটওয়ার্ক মোড** |
+| ৩. Remote Ubuntu VPS | VPS | Private network, VPN বা অনুমোদিত IP-র client, `dig @$SERVER_IP` | ধাপ ১–৬, তারপর **নেটওয়ার্ক মোড** ও cloud firewall |
 
 ## শুরু করার আগে
 
-Ubuntu 24.04 LTS PC বা VM-এ Terminal খোলো। নিচের স্ক্রিনশটগুলো `ubuntu-24.04-lts` hostname-এর নতুন Ubuntu 24.04 VM-এ এই গাইডের কমান্ড চালানোর সময় তোলা। Hostname, Ubuntu সংস্করণ ও systemd দেখতে চালাও।
+Ubuntu 24.04 LTS বা 26.04 LTS PC বা VM-এ Terminal খোলো। ধাপ ১–৭, ৫ জনের কাজ ও সমস্যা সমাধানের সব স্ক্রিনশট **লোকাল Ubuntu walkthrough**: `ubuntu-24.04-lts` hostname-এর নতুন Ubuntu 24.04 VM-এ server ও client একই মেশিনে রেখে এই গাইডের কমান্ড চালানোর সময় তোলা। Ubuntu 26.04-এ সংস্করণের সংখ্যা আলাদা দেখাবে, কমান্ড একই। Hostname, Ubuntu সংস্করণ ও systemd দেখতে চালাও।
 
 ```bash
 hostnamectl --static
@@ -181,6 +189,8 @@ delv @127.0.0.1 -a campus-trust.conf +root=campus.test. portal.campus.test. A
 
 একটা Ubuntu PC-তেই সবাই ১ থেকে ৫ ক্রমে ডেমো দেবে। ক্লাসের আগে BIND ইনস্টল, তিনটি ফাইল কপি ও DNSSEC trust anchor তৈরি করে রাখো। রিহার্সাল শেষে `portal`-এর IPv4 `192.0.2.10` রাখো, যাতে শেষ সদস্য সবার সামনে IP বদলাতে পারে।
 
+এই অংশ লোকাল ডেমোর। LAN বা VPS-এ ডেমো দিলে **নেটওয়ার্ক ডেমোতে ৫ জনের কাজ** অংশ দেখো।
+
 ### সদস্য ১ — Ubuntu সেটআপ ও সার্ভার
 
 - **প্রস্তুতি** — README-এর ১–৪ নম্বর ধাপ অনুসরণ করে Git ও BIND ইনস্টল করবে, repo ক্লোন করবে এবং config ও zone file বসাবে।
@@ -263,6 +273,244 @@ delv @127.0.0.1 -a campus-trust.conf +root=campus.test. portal.campus.test. A
 
 ![ডেমোর পর portal-এর IP 192.0.2.10 ফিরিয়ে DNSSEC আবার যাচাই](docs/images/13-demo-reset.png)
 
+## নেটওয়ার্ক মোড (ঐচ্ছিক): LAN বা VPS
+
+এই অংশ ঐচ্ছিক। ডিফল্ট লোকাল সেটআপ যেমন আছে তেমনই থাকবে। এখানে একই BIND-কে নির্দিষ্ট client-এর জন্য খোলা হবে, যাতে টিমমেটরা নিজের মেশিন থেকে `dig @$SERVER_IP` দিয়ে query করতে পারে। Client-এর DNS সেটিং বদলাতে হবে না। Recursion ও zone transfer বন্ধই থাকবে।
+
+শুরুর আগে সার্ভারে ধাপ ১–৬ শেষ করো এবং `127.0.0.1`-এ লোকাল ডেমো চলছে কি না দেখে নাও। প্রতিটি কমান্ডের ওপরে লেখা আছে কোন মেশিনে চালাবে:
+
+- **Server** — যে Ubuntu মেশিনে BIND চলে। LAN-এ সেটি ল্যাবের PC, VPS-এ সেটি VPS।
+- **Client** — টিমমেটের দ্বিতীয় Ubuntu মেশিন, যেখান থেকে query যাবে।
+
+### ক. তিনটি ঠিকানা খুঁজে বের করো
+
+| নাম | মানে | উদাহরণ মাত্র, নিজের মান বসাবে |
+|---|---|---|
+| `CLIENT_IP` | যে client বা subnet query করতে পারবে | LAN: `192.168.1.60` বা পুরো LAN `192.168.1.0/24`; VPS: `198.51.100.7` |
+| `SERVER_IP` | Client যে ঠিকানায় server-কে পায় | LAN: `192.168.1.50`; VPS: `203.0.113.25` বা VPS-এর VPN ঠিকানা |
+| `LISTEN_IP` | Server-এর নিজের network interface-এর ঠিকানা, যেখানে BIND শুনবে | সাধারণত `SERVER_IP`-এর সমান |
+
+এই গাইডের `192.168.1.x`, `198.51.100.x` ও `203.0.113.x` ঠিকানাগুলো শুধু উদাহরণ। হুবহু কপি করবে না।
+
+**LAN-এ `CLIENT_IP` — Client-এ চালাও।**
+
+```bash
+ip -4 -br addr
+```
+
+`lo` বাদে `UP` লেখা লাইনে `/`-এর আগের ঠিকানাটি `CLIENT_IP`। যেমন `enp0s3 UP 192.168.1.60/24` হলে `CLIENT_IP` হলো `192.168.1.60`।
+
+**VPS-এ `CLIENT_IP` — Client থেকে SSH দিয়ে VPS-এ ঢুকে Server-এ চালাও।**
+
+```bash
+echo "$SSH_CLIENT"
+```
+
+প্রথম ঠিকানাটি VPS যে IP থেকে তোমার সংযোগ দেখছে, সেটিই `CLIENT_IP`। VPN (যেমন WireGuard বা Tailscale) বা provider-এর private network দিয়ে query করলে client-এর সেই VPN বা private ঠিকানা `CLIENT_IP`। বাসার internet-এর public IP বদলাতে পারে, আবার অনেক গ্রাহক একই public IP ভাগ করতে পারে। তাই VPS-এ VPN বা private network বেশি নিরাপদ। VPN সেটআপ এই গাইডের বাইরে।
+
+**`LISTEN_IP` — Server-এ চালাও।** `CLIENT_IP`-এর জায়গায় একটি client-এর IP বসাও।
+
+```bash
+ip -4 route get CLIENT_IP
+```
+
+আউটপুটে `src`-এর পরের ঠিকানাটি `LISTEN_IP`। যেমন `192.168.1.60 dev enp0s3 src 192.168.1.50` হলে `LISTEN_IP` হলো `192.168.1.50`। LAN ও VPN-এ `SERVER_IP` আর `LISTEN_IP` একই। কিছু cloud VPS-এ public IP মেশিনের ভেতরে দেখা যায় না, অর্থাৎ `ip -4 -br addr`-এ public IP থাকে না। তখন `LISTEN_IP` হবে `src`-এর private ঠিকানা, আর client query পাঠাবে public `SERVER_IP`-এ।
+
+### খ. BIND-এর লাইন বদলাও (Server)
+
+```bash
+sudo nano /etc/bind/named.conf.options
+```
+
+৩ নম্বর `listen-on` আর ৫ নম্বর `allow-query` লাইন বদলাও। `127.0.0.1` রেখে দাও, যাতে সার্ভারের লোকাল ডেমো চলতে থাকে। অন্য কোনো লাইন বদলাবে না। `recursion no;` ও `allow-transfer { none; };` যেমন আছে তেমনই থাকবে।
+
+```conf
+    listen-on { 127.0.0.1; LISTEN_IP; };
+    allow-query { 127.0.0.1; CLIENT_IP; };
+```
+
+LAN-এর উদাহরণ:
+
+```conf
+    listen-on { 127.0.0.1; 192.168.1.50; };
+    allow-query { 127.0.0.1; 192.168.1.60; };
+```
+
+একাধিক client হলে প্রতিটির পরে `;` দাও, যেমন `allow-query { 127.0.0.1; 192.168.1.60; 192.168.1.61; };`। নিজের LAN-এর সব মেশিনকে দিতে চাইলে `192.168.1.0/24` লেখো। VPS-এ `any` বা বড় public range কখনো দিও না। `Ctrl+O`, `Enter`, তারপর `Ctrl+X` দিয়ে সেভ করে বের হও।
+
+কনফিগ চেক করে BIND restart করো।
+
+```bash
+sudo named-checkconf -z
+sudo systemctl restart named
+systemctl is-active named
+ss -lntu 'sport = :53'
+```
+
+`ss`-এর তালিকায় `127.0.0.1:53`-এর পাশাপাশি `LISTEN_IP:53` থাকলে BIND নেটওয়ার্কে শুনছে। শুধু `127.0.0.1:53` থাকলে `LISTEN_IP` ভুল হয়েছে।
+
+এবার জোনের `ns1` রেকর্ড client-এর নাগালের ঠিকানায় নাও।
+
+```bash
+sudo nano /var/lib/bind/campus-dns/db.campus.test
+```
+
+১২ নম্বর `ns1` লাইনে `127.0.0.1`-এর জায়গায় `SERVER_IP` বসাও এবং ওপরে serial এক বাড়াও। `portal`, `www`, `MX` ও `mail`-এর উদাহরণ রেকর্ড বদলাবে না।
+
+```text
+                 2       ; serial: increase after edits
+ns1     IN A     192.168.1.50
+```
+
+ওপরের `2` ও `192.168.1.50` উদাহরণ। ধাপ ৭ আগে করে থাকলে serial আগের মানের চেয়ে এক বেশি দাও। সেভ করে ধাপ ৭-এর মতো জোন reload করো। Zone file বদলের পরে restart নয়, সবসময় `rndc reload` দেবে।
+
+```bash
+sudo named-checkconf -z
+sudo rndc reload campus.test
+dig @127.0.0.1 ns1.campus.test. A +short
+```
+
+শেষ লাইনে `SERVER_IP` দেখালে জোন আপডেট হয়েছে।
+
+### গ. Firewall-এ শুধু অনুমোদিত client-কে port 53 দাও (Server)
+
+DNS সাধারণত UDP 53 ব্যবহার করে। বড় উত্তর ও `+tcp` query যায় TCP 53 দিয়ে। তাই দুটো port খুলবে, কিন্তু শুধু `CLIENT_IP`-এর জন্য।
+
+```bash
+sudo apt install ufw
+```
+
+SSH দিয়ে সার্ভারে ঢুকে থাকলে, বিশেষ করে VPS-এ, firewall চালুর আগে SSH খোলা রাখো। না হলে সংযোগ হারাবে।
+
+```bash
+sudo ufw allow OpenSSH
+```
+
+এবার প্রতিটি `CLIENT_IP`-এর জন্য দুটো নিয়ম দাও, তারপর firewall চালু করো।
+
+```bash
+sudo ufw allow from CLIENT_IP to any port 53 proto udp
+sudo ufw allow from CLIENT_IP to any port 53 proto tcp
+sudo ufw enable
+sudo ufw status numbered
+```
+
+তালিকায় `53/udp` ও `53/tcp`-এর পাশে শুধু তোমার `CLIENT_IP` দেখাবে। `53`-এর পাশে `Anywhere` থাকলে `sudo ufw delete NUMBER` দিয়ে সেই নিয়ম মুছে দাও। `ufw enable`-এর পরে অনুমতি না দেওয়া সব inbound সংযোগ বন্ধ থাকে।
+
+**VPS-এ host firewall ও cloud firewall একসঙ্গে কাজ করে।** Provider-এর cloud firewall (Security Group, Cloud Firewall ইত্যাদি) VPS-এর বাইরে থাকে, আর `ufw` থাকে VPS-এর ভেতরে। Client-এর packet আগে cloud firewall, তারপর `ufw`, শেষে BIND-এর `allow-query` পার হয়। যেকোনো একটিতে আটকালে উত্তর আসবে না। তাই তিন জায়গাতেই একই `CLIENT_IP` দাও।
+
+| স্তর | কোথায় সেট করবে | কী দেবে |
+|---|---|---|
+| Cloud firewall | Provider-এর web panel | Inbound UDP 53 ও TCP 53, source `CLIENT_IP/32`। SSH 22 শুধু নিজের IP থেকে। |
+| Host firewall | VPS-এ `ufw` | ওপরের দুটো `ufw allow from CLIENT_IP` নিয়ম |
+| BIND | `/etc/bind/named.conf.options` | `allow-query { 127.0.0.1; CLIENT_IP; };` |
+
+Cloud firewall-এ source হিসেবে `0.0.0.0/0` বা `Anywhere` দিও না। Provider-এর private network হলে source-এ client-এর private IP দাও। VPN হলে DNS query VPN tunnel-এর ভেতর দিয়ে যায়। তখন cloud firewall-এ শুধু VPN-এর নিজের port লাগে, port 53 খুলবে না। Provider-এর cloud firewall না থাকলে `ufw` ও `allow-query`-ই সুরক্ষা দেয়।
+
+### ঘ. দ্বিতীয় মেশিন থেকে রেকর্ড দেখাও (Client)
+
+Client-এ শুধু `dig` ও `delv` লাগে। BIND বা repo লাগবে না।
+
+```bash
+sudo apt update
+sudo apt install bind9-dnsutils
+```
+
+`192.168.1.50`-এর জায়গায় নিজের `SERVER_IP` বসাও। নতুন Terminal খুললে লাইনটি আবার চালাবে।
+
+```bash
+SERVER_IP=192.168.1.50
+```
+
+```bash
+dig @$SERVER_IP campus.test. SOA +short
+dig @$SERVER_IP campus.test. NS +short
+dig @$SERVER_IP ns1.campus.test. A +short
+dig @$SERVER_IP portal.campus.test. A +short
+dig @$SERVER_IP portal.campus.test. AAAA +short
+dig @$SERVER_IP www.campus.test. CNAME +short
+dig @$SERVER_IP campus.test. MX +short
+dig @$SERVER_IP mail.campus.test. A +short
+dig @$SERVER_IP portal.campus.test. A +tcp +short
+```
+
+`ns1.campus.test.` দেখাবে `SERVER_IP`। বাকি উত্তর লোকাল ডেমোর মতোই: `192.0.2.10`, `2001:db8::10`, `portal.campus.test.`, `10 mail.campus.test.` ও `192.0.2.20`। শেষ লাইন একই query TCP দিয়ে পাঠায়।
+
+সার্ভার যে শুধু নিজের জোনের উত্তর দেয়, তা দেখাও।
+
+```bash
+dig @$SERVER_IP example.com. A | grep status
+dig @$SERVER_IP campus.test. AXFR
+```
+
+প্রথমটিতে `status: REFUSED` মানে recursion বন্ধ। দ্বিতীয়টিতে `Transfer failed.` মানে zone transfer বন্ধ।
+
+### ঙ. দ্বিতীয় মেশিনে DNSSEC যাচাই
+
+ধাপ ৬-এ সার্ভারে যে `campus-trust.conf` বানিয়েছ, তাতে শুধু সার্ভারের public DNSKEY আছে। **Server**-এ `OS-Project` ফোল্ডার থেকে ফাইলটি দেখো।
+
+```bash
+cat campus-trust.conf
+```
+
+**Client**-এ একই নামের ফাইল বানাও এবং সার্ভারের তিনটি লাইন হুবহু বসাও। `Ctrl+O`, `Enter`, তারপর `Ctrl+X` দিয়ে সেভ করো।
+
+```bash
+nano campus-trust.conf
+```
+
+একই Terminal থেকে চালাও।
+
+```bash
+delv @$SERVER_IP -a campus-trust.conf +root=campus.test. portal.campus.test. A
+```
+
+`fully validated` এলে client নিজেই সার্ভারের signature যাচাই করেছে। Signing-এর private key `Kcampus.test.+*.private` শুধু সার্ভারের `/var/lib/bind/campus-dns`-এ থাকবে। এটি client-এ কপি করবে না, Git-এও commit করবে না।
+
+### চ. অনুমতি নেই এমন client উত্তর পায় না
+
+`allow-query` ও `ufw`-এ নেই এমন অন্য একটা মেশিন থেকে চালাও। সেখানেও প্রথমে `SERVER_IP=...` লাইন দিয়ে সার্ভারের ঠিকানা বসাও।
+
+```bash
+dig @$SERVER_IP portal.campus.test. A +tries=1 +time=3
+```
+
+Firewall আটকালে `timed out` ও `no servers could be reached` দেখাবে। Firewall পার হলেও BIND আটকালে `status: REFUSED` দেখাবে। কোনো অবস্থাতেই `192.0.2.10` আসবে না।
+
+### ছ. লাইভ IP বদল (Server-এ edit, Client-এ যাচাই)
+
+**Server**-এ ধাপ ৭-এর মতো `portal`-এর `A` রেকর্ড `192.0.2.11` করো, serial এক বাড়াও, তারপর চালাও।
+
+```bash
+sudo named-checkconf -z
+sudo rndc reload campus.test
+```
+
+**Client**-এ নতুন IP ও DNSSEC আবার যাচাই করো।
+
+```bash
+dig @$SERVER_IP portal.campus.test. A +short
+delv @$SERVER_IP -a campus-trust.conf +root=campus.test. portal.campus.test. A
+```
+
+`192.0.2.11` ও `fully validated` আসবে। ডেমো শেষে **পরের ডেমোর জন্য IP ফিরিয়ে রাখো** অংশের মতো `192.0.2.10` ফেরাও।
+
+### নেটওয়ার্ক ডেমোতে ৫ জনের কাজ
+
+ভূমিকা লোকাল ডেমোর মতোই। শুধু query হবে client থেকে, `127.0.0.1`-এর বদলে `$SERVER_IP`-এ।
+
+| সদস্য | কোন মেশিন | কী দেখাবে |
+|---|---|---|
+| ১ | Server | `sudo named-checkconf -z`, `systemctl status named --no-pager`, `ss -lntu 'sport = :53'` ও `sudo ufw status numbered`। Port 53 শুধু `CLIENT_IP`-এর জন্য খোলা। |
+| ২ | Client | `SOA`, `NS`, `ns1`-এর `SERVER_IP` এবং `portal`-এর `A` ও `AAAA`। |
+| ৩ | Client | `www`-এর `CNAME`, `MX`, `mail`-এর `A`, `+tcp` query এবং recursion-এর `REFUSED`। |
+| ৪ | Server ও Client | সার্ভারের `campus-trust.conf`-এ শুধু public key, আর client-এর `delv`-এ `fully validated`। |
+| ৫ | Server ও Client | সার্ভারে IP বদলে `rndc reload`, client-এ নতুন IP। শেষে `192.0.2.10` ফেরানো। |
+
+### আবার শুধু লোকাল মোডে ফেরা (Server)
+
+`/etc/bind/named.conf.options`-এর দুটো লাইন আবার `listen-on { 127.0.0.1; };` ও `allow-query { 127.0.0.1; };` করো, তারপর `sudo named-checkconf -z` ও `sudo systemctl restart named` চালাও। Zone file-এ `ns1`-কে আবার `127.0.0.1` করে serial এক বাড়াও, তারপর `sudo named-checkconf -z` ও `sudo rndc reload campus.test` চালাও। Firewall-এর DNS নিয়ম মুছতে `sudo ufw status numbered` দেখে বড় নম্বর থেকে শুরু করে `sudo ufw delete NUMBER` চালাও, কারণ প্রতিবার মোছার পর নম্বর বদলে যায়। VPS হলে cloud firewall-এর port 53 নিয়মও মুছে দাও।
+
 ## সমস্যা হলে কী দেখবে
 
 | যা দেখছ | কী করবে |
@@ -272,6 +520,11 @@ delv @127.0.0.1 -a campus-trust.conf +root=campus.test. portal.campus.test. A
 | DNS query-তে connection refused | `systemctl status named --no-pager` ও `sudo journalctl -u named -n 30 --no-pager` দেখো। |
 | `delv`-এ `fully validated` আসে না | `campus-trust.conf`-এ এই মেশিনের তৈরি public key বসিয়েছ কি না আর query-তে `RRSIG` আসছে কি না দেখো। |
 | Reload-এর পরও পুরোনো IP | চালু zone file-এর IP এবং SOA serial চেক করো। কয়েক সেকেন্ড পর `dig` আবার চালাও। |
+| Client-এ `timed out` বা `no servers could be reached` | Server-এ `ss -lntu 'sport = :53'`-এ `LISTEN_IP:53` আছে কি না এবং `sudo ufw status numbered`-এ `CLIENT_IP` আছে কি না দেখো। VPS-এ cloud firewall-এর UDP ও TCP 53 নিয়মও দেখো। |
+| Client-এ `campus.test` query-তে `status: REFUSED` | `allow-query`-তে client-এর আসল IP নেই। Server-এ `sudo journalctl -u named -n 30 --no-pager` চালিয়ে `denied` লাইনে যে IP দেখায়, সেটি `allow-query` ও `ufw`-এ বসাও। |
+| `ns1.campus.test.` এখনো `127.0.0.1` দেখায় | Zone file-এ `ns1` লাইন বদলে serial বাড়িয়েছ কি না দেখো। তারপর `sudo rndc reload campus.test` চালাও। |
+| আগে চলছিল, এখন নেটওয়ার্ক মোডে উত্তর আসে না | DHCP-তে সার্ভার বা client-এর IP বদলাতে পারে। ঠিকানাগুলো আবার খুঁজে `listen-on`, `allow-query`, `ns1` ও firewall নিয়ম আপডেট করো। |
+| Restart-এর পরে `campus.test` লোড হয় না, log-এ `journal out of sync with zone` | Zone file বদলে `rndc reload` না দিয়ে restart করা হয়েছে। `sudo rm /var/lib/bind/campus-dns/db.campus.test.jnl` চালিয়ে আবার `sudo systemctl restart named` করো। এই ফাইল শুধু unsigned জোনের পরিবর্তনের হিসাব রাখে। Zone file ও DNSSEC key যেমন আছে তেমনই থাকে। |
 
 সার্ভিস বন্ধ থাকলে আগে status আর সাম্প্রতিক log দেখো। কনফিগ ঠিক থাকলে restart করে query চালাও। এই স্ক্রিনশটের জন্য ডেমো VM-এ BIND একবার বন্ধ করে আবার চালানো হয়েছে।
 

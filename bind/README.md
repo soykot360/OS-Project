@@ -57,3 +57,18 @@ Repo-তে এটি শুরুর zone file। Ubuntu-তে চালু �
 | ১৬ | `mail IN A 192.0.2.20` | ১১ নম্বর লাইনে যে `mail.campus.test.`-কে MX target বলা হয়েছে, তার IPv4 ঠিকানা দেয়। |
 
 ৫–৭ নম্বর লাইনের SOA timer-গুলো secondary সার্ভারের জন্য। Negative caching-এর নিয়ম অনুযায়ী উত্তর কতক্ষণ cache হবে তা SOA TTL এবং `MINIMUM`-এর মধ্যে ছোট মান দিয়ে নির্ধারিত হয়। [RFC 2308](https://datatracker.ietf.org/doc/html/rfc2308)
+
+## নেটওয়ার্ক মোডে কোন লাইন বদলায়
+
+Repo-র ফাইলগুলো লোকাল ডিফল্ট রাখে। LAN বা VPS-এ client থেকে query নিতে হলে সার্ভারে বসানো কপির শুধু নিচের লাইনগুলো বদলাও। পুরো ধাপ, firewall ও client টেস্ট আছে মূল [README](../README.md)-র **নেটওয়ার্ক মোড** অংশে। টেবিলের IP উদাহরণ মাত্র।
+
+| ফাইল ও লাইন | লোকাল ডিফল্ট | নেটওয়ার্ক মোডে | উদাহরণ |
+|---|---|---|---|
+| `named.conf.options` লাইন ৩ | `listen-on { 127.0.0.1; };` | `listen-on { 127.0.0.1; LISTEN_IP; };` | `listen-on { 127.0.0.1; 192.168.1.50; };` |
+| `named.conf.options` লাইন ৫ | `allow-query { 127.0.0.1; };` | `allow-query { 127.0.0.1; CLIENT_IP; };` | `allow-query { 127.0.0.1; 192.168.1.60; };` |
+| `db.campus.test` লাইন ৪ | `1 ; serial: increase after edits` | আগের serial-এর চেয়ে এক বেশি | `2 ; serial: increase after edits` |
+| `db.campus.test` লাইন ১২ | `ns1 IN A 127.0.0.1` | `ns1 IN A SERVER_IP` | `ns1 IN A 192.168.1.50` |
+
+`LISTEN_IP` হলো সার্ভারের নিজের interface-এর ঠিকানা, যেখানে BIND শোনে। `SERVER_IP` হলো client যে ঠিকানায় query পাঠায়। LAN ও VPN-এ দুটো একই। কিছু cloud VPS-এ public IP মেশিনের ভেতরে দেখা যায় না, তখন `LISTEN_IP` হয় private ঠিকানা আর `SERVER_IP` হয় public ঠিকানা। `CLIENT_IP` একটি IP বা `192.168.1.0/24`-এর মতো subnet হতে পারে। `named.conf.options` বদলের পরে `sudo systemctl restart named`, আর `db.campus.test` বদলের পরে `sudo rndc reload campus.test` দাও।
+
+`listen-on` ও `allow-query` দুটোতেই `127.0.0.1` থাকে, তাই সার্ভারের লোকাল ডেমোও চলতে থাকে। `recursion no;` ও `allow-transfer { none; };` বদলায় না, তাই নেটওয়ার্ক থেকেও অন্য ডোমেইনের query-তে `REFUSED` এবং zone transfer-এ `Transfer failed.` আসে। `allow-query`-র বাইরের client-এর query BIND `REFUSED` করে, আর firewall আগেই সেই packet আটকে দেয়। `portal`, `www`, `MX` ও `mail`-এর রেকর্ড উদাহরণ হিসেবে যেমন আছে তেমনই থাকে।

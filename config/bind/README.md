@@ -1,6 +1,6 @@
 # BIND ফাইলের ব্যাখ্যা
 
-এই ল্যাবের authoritative জোন `campus.test`। [সেটআপ গাইডের সদস্য ২](../../setup/README.md#bind-config)-এর ধাপ ধরে ফাইল বসাও। Ubuntu-র বিদ্যমান দুইটি ফাইলে শুধু নির্দিষ্ট লাইন বদলাতে হয়।
+এই ল্যাবের authoritative জোন `campus.test` ও `library.test`। [সেটআপ গাইডের সদস্য ২](../../setup/README.md#bind-config)-এর ধাপ ধরে ফাইল বসাও। Ubuntu-র বিদ্যমান দুইটি ফাইলে শুধু নির্দিষ্ট লাইন বদলাতে হয়।
 
 | Ubuntu-র ফাইল | কী edit হবে |
 |---|---|
@@ -33,11 +33,12 @@
 | [৫](campus-dns.zones.conf#L5) | BIND-এর built-in DNSSEC signing policy। |
 | [৬](campus-dns.zones.conf#L6) | BIND source file থেকে আলাদা signed copy রাখে। |
 | [৭](campus-dns.zones.conf#L7) | Secondary-কে পরিবর্তনের notification পাঠানো বন্ধ। |
-| [৮](campus-dns.zones.conf#L8) | Zone block শেষ। |
+| [৮](campus-dns.zones.conf#L8) | প্রথম zone block শেষ। |
+| [১০–১৭](campus-dns.zones.conf#L10-L17) | `library.test`-এর আলাদা zone file ও একই signing policy। |
 
-## [db.campus.test](db.campus.test)
+## [db.campus.test](db.campus.test) ও [db.library.test](db.library.test)
 
-চালু কপি `/var/lib/bind/campus-dns/db.campus.test`। `@` মানে জোনের মূল নাম, `IN` মানে Internet DNS class এবং নামের শেষে dot থাকলে সেটি পূর্ণ DNS নাম।
+চালু ফাইলগুলো `/var/lib/bind/campus-dns/`-এ থাকে। একই line layout-এ প্রতিটি ফাইল তার নিজের জোনের records রাখে। `@` মানে জোনের মূল নাম, `IN` মানে Internet DNS class এবং নামের শেষে dot থাকলে সেটি পূর্ণ DNS নাম।
 
 | লাইন | কাজ |
 |---|---|
@@ -54,4 +55,4 @@
 | [১৫](db.campus.test#L15) | `ns1`-এর IPv4। উদাহরণের জায়গায় server-এর public IPv4 বসাও। |
 | [১৬](db.campus.test#L16) | `MX`-এ বলা mail host-এর IPv4। |
 
-রেকর্ড বদলানোর পরে `sudo named-checkconf -z` এবং `sudo rndc reload campus.test` চালাও। [চারটি query](../../setup/records.md) দিয়ে নতুন ফল দেখো। [DNSSEC যাচাই](../../setup/README.md#dnssec) trust anchor দিয়ে হয়।
+রেকর্ড বদলানোর পরে `sudo named-checkconf -z` এবং edit করা জোনের জন্য `sudo rndc reload campus.test` বা `sudo rndc reload library.test` চালাও। [চারটি query](../../setup/records.md) দিয়ে নতুন ফল দেখো। [DNSSEC যাচাই](../../setup/README.md#dnssec) trust anchor দিয়ে হয়।

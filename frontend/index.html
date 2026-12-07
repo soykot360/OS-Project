@@ -94,7 +94,7 @@
   <header class="topbar">
     <div class="bar-inner">
       <div class="brand"><span class="brand-mark" aria-hidden="true">⌘</span> Campus DNS Lab</div>
-      <span class="zone">campus.test</span>
+      <span class="zone">campus.test · library.test</span>
     </div>
   </header>
   <main>
@@ -106,7 +106,10 @@
         <form id="lookup">
           <div class="field">
             <label for="domain">Domain name</label>
-            <input id="domain" name="name" value="campus.test" readonly>
+            <select id="domain" name="name">
+              <option>campus.test</option>
+              <option>library.test</option>
+            </select>
           </div>
           <div class="field">
             <label for="record-type">Record type</label>
@@ -116,7 +119,7 @@
               <option>CNAME</option>
               <option>MX</option>
             </select>
-            <p id="alias-hint" hidden>CNAME looks up www.campus.test.</p>
+            <p id="alias-hint" hidden></p>
           </div>
           <label class="check"><input type="checkbox" id="dnssec"> Request DNSSEC records</label>
           <button class="submit" id="submit-lookup" type="submit">Run lookup</button>
@@ -162,6 +165,7 @@
   <script>
     const $ = (id) => document.getElementById(id);
     const form = $('lookup');
+    const domain = $('domain');
     const recordType = $('record-type');
     const controls = [...form.elements];
     const submit = $('submit-lookup');
@@ -202,7 +206,7 @@
       const messages = {
         NOERROR: rows.length ? `${rows.length} DNS answer${rows.length === 1 ? '' : 's'} returned.` : 'No records of this type were returned for the domain.',
         NXDOMAIN: 'BIND reports that this domain does not exist.',
-        REFUSED: 'BIND refused this query. Check that the campus.test zone is loaded.',
+        REFUSED: 'BIND refused this query. Check that the selected zone is loaded.',
       };
       showMessage(result.truncated
         ? 'BIND marked the DNS response as truncated.'
@@ -261,14 +265,18 @@
       event.preventDefault();
       if (submit.disabled) return;
       const filters = new URLSearchParams(new FormData(form));
-      if (recordType.value === 'CNAME') filters.set('name', 'www.campus.test');
+      if (recordType.value === 'CNAME') filters.set('name', `www.${domain.value}`);
       if ($('dnssec').checked) filters.set('dnssec', 'yes');
       lookup(filters);
     });
 
-    recordType.addEventListener('change', () => {
-      $('alias-hint').hidden = recordType.value !== 'CNAME';
-    });
+    function showAliasHint() {
+      const hint = $('alias-hint');
+      hint.hidden = recordType.value !== 'CNAME';
+      hint.textContent = `CNAME looks up www.${domain.value}.`;
+    }
+    domain.addEventListener('change', showAliasHint);
+    recordType.addEventListener('change', showAliasHint);
 
     copy.addEventListener('click', async () => {
       try {

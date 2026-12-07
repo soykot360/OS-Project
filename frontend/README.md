@@ -1,19 +1,19 @@
 # Dashboard code
 
-[সেটআপ গাইডের সদস্য ৫](../setup/README.md#dashboard-install) `index.html` ও `dns.js`-কে Ubuntu-র `/opt/campus-dns-dashboard/`-এ কপি করে। Dashboard একটাই ল্যাব ডোমেইন `campus.test` দেখায় এবং চারটি record type হাতে test করা যায়।
+[সেটআপ গাইডের সদস্য ৫](../setup/README.md#dashboard-install) `index.html` ও `dns.js`-কে Ubuntu-র `/opt/campus-dns-dashboard/`-এ কপি করে। Dashboard-এর dropdown-এ শুধু মূল ল্যাব ডোমেইন `campus.test` আর `library.test` থাকে। প্রতিটিতে চারটি record type test করা যায়।
 
 ## [index.html](index.html)
 
 | অংশ | কাজ |
 |---|---|
 | [লাইন ৮–৯০](index.html#L8-L90) | Layout, form, ফলাফলের table ও loading animation-এর CSS। |
-| [লাইন ১০৬–১২৩](index.html#L106-L123) | মূল ডোমেইন, `A`, `AAAA`, `CNAME`, `MX`, DNSSEC checkbox ও **Run lookup**। |
-| [লাইন ১২৫–১৫৮](index.html#L125-L158) | Status, উত্তর, TTL, loading indicator এবং DNSSEC details। |
-| [লাইন ১৬১–১৭৭](index.html#L161-L177) | DNS JavaScript load করে এবং form ও result element-গুলোর reference রাখে। |
-| [লাইন ১৮৩–২১৮](index.html#L183-L218) | DNS উত্তর থেকে result table তৈরি করে। |
-| [লাইন ২২০–২৫৮](index.html#L220-L258) | একবার manual lookup চালায় এবং loading, ফল বা error দেখায়। |
-| [লাইন ২৬০–২৭১](index.html#L260-L271) | Form submit পড়ে। `CNAME` নিলে alias `www.campus.test` query করে। |
-| [লাইন ২৭৩–২৮০](index.html#L273-L280) | DNS response copy button। |
+| [লাইন ১০৬–১২৬](index.html#L106-L126) | মূল ডোমেইন, `A`, `AAAA`, `CNAME`, `MX`, DNSSEC checkbox ও **Run lookup**। |
+| [লাইন ১২৮–১৬১](index.html#L128-L161) | Status, উত্তর, TTL, loading indicator এবং DNSSEC details। |
+| [লাইন ১৬৪–১৮১](index.html#L164-L181) | DNS JavaScript load করে এবং form ও result element-গুলোর reference রাখে। |
+| [লাইন ১৮৭–২২২](index.html#L187-L222) | DNS উত্তর থেকে result table তৈরি করে। |
+| [লাইন ২২৪–২৬২](index.html#L224-L262) | একবার manual lookup চালায় এবং loading, ফল বা error দেখায়। |
+| [লাইন ২৬৪–২৭৯](index.html#L264-L279) | Form submit পড়ে। `CNAME` নিলে নির্বাচিত ডোমেইনের `www` alias query করে। |
+| [লাইন ২৮১–২৮৮](index.html#L281-L288) | DNS response copy button। |
 
 ## [dns.js](dns.js)
 

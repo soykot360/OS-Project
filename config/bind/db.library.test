@@ -1,0 +1,16 @@
+$ORIGIN library.test.
+$TTL 60
+@       IN SOA   ns1.library.test. hostmaster.library.test. (
+                 2       ; serial: increase after edits
+                 3600    ; refresh
+                 600     ; retry
+                 604800  ; expire
+                 60 )    ; negative cache TTL
+
+@       IN NS    ns1.library.test.
+@       IN A     192.0.2.10
+@       IN AAAA  2001:db8::30
+@       IN MX    10 mail.library.test.
+www     IN CNAME library.test.
+ns1     IN A     192.0.2.10
+mail    IN A     192.0.2.20

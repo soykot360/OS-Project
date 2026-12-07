@@ -275,9 +275,9 @@ delv @127.0.0.1 -a campus-trust.conf +root=campus.test. portal.campus.test. A
 
 ## নেটওয়ার্ক মোড (ঐচ্ছিক): LAN বা VPS
 
-এই অংশ ঐচ্ছিক। ডিফল্ট লোকাল সেটআপ যেমন আছে তেমনই থাকবে। এখানে একই BIND-কে নির্দিষ্ট client-এর জন্য খোলা হবে, যাতে টিমমেটরা নিজের মেশিন থেকে `dig @$SERVER_IP` দিয়ে query করতে পারে। Client-এর DNS সেটিং বদলাতে হবে না। Recursion ও zone transfer বন্ধই থাকবে।
+এই অংশে `campus.test` জোনের IPv4 DNS endpoint নির্দিষ্ট client-এর জন্য খোলা হবে। টিমমেটরা নিজের মেশিন থেকে `dig @$SERVER_IP` দিয়ে সরাসরি query করবে। `AAAA` রেকর্ডও এই IPv4 সংযোগে দেখা যাবে। VPS-এ private network বা VPN দিয়ে ডেমো করো। Public IP দিয়ে করলে অনুমোদিত client-এর source IP-তে access সীমিত রাখো।
 
-শুরুর আগে সার্ভারে ধাপ ১–৬ শেষ করো এবং `127.0.0.1`-এ লোকাল ডেমো চলছে কি না দেখে নাও। প্রতিটি কমান্ডের ওপরে লেখা আছে কোন মেশিনে চালাবে:
+শুরুর আগে সার্ভারে ধাপ ১–৬ শেষ করো এবং `127.0.0.1`-এ লোকাল ডেমো চলছে কি না দেখে নাও। কমান্ড চালানোর আগে Server ও Client আলাদা করে চিনে নাও।
 
 - **Server** — যে Ubuntu মেশিনে BIND চলে। LAN-এ সেটি ল্যাবের PC, VPS-এ সেটি VPS।
 - **Client** — টিমমেটের দ্বিতীয় Ubuntu মেশিন, যেখান থেকে query যাবে।
@@ -303,10 +303,10 @@ ip -4 -br addr
 **VPS-এ `CLIENT_IP` — Client থেকে SSH দিয়ে VPS-এ ঢুকে Server-এ চালাও।**
 
 ```bash
-echo "$SSH_CLIENT"
+printf '%s\n' "$SSH_CONNECTION"
 ```
 
-প্রথম ঠিকানাটি VPS যে IP থেকে তোমার সংযোগ দেখছে, সেটিই `CLIENT_IP`। VPN (যেমন WireGuard বা Tailscale) বা provider-এর private network দিয়ে query করলে client-এর সেই VPN বা private ঠিকানা `CLIENT_IP`। বাসার internet-এর public IP বদলাতে পারে, আবার অনেক গ্রাহক একই public IP ভাগ করতে পারে। তাই VPS-এ VPN বা private network বেশি নিরাপদ। VPN সেটআপ এই গাইডের বাইরে।
+সরাসরি SSH ও DNS একই client থেকে একই পথে গেলে প্রথম ঠিকানাটি `CLIENT_IP` হিসেবে ব্যবহার করো। SSH proxy বা jump host থাকলে ওই ঠিকানা DNS query-র source IP থেকে আলাদা হতে পারে। VPN বা provider-এর private network দিয়ে query করলে client-এর সেই VPN বা private ঠিকানা `CLIENT_IP`। বাসার internet-এর public IP বদলাতে পারে, আবার অনেক গ্রাহক একই public IP ভাগ করতে পারে। তাই VPS-এ VPN বা private network বেশি নিরাপদ। VPN সেটআপ এই গাইডের বাইরে।
 
 **`LISTEN_IP` — Server-এ চালাও।** `CLIENT_IP`-এর জায়গায় একটি client-এর IP বসাও।
 
@@ -314,9 +314,45 @@ echo "$SSH_CLIENT"
 ip -4 route get CLIENT_IP
 ```
 
-আউটপুটে `src`-এর পরের ঠিকানাটি `LISTEN_IP`। যেমন `192.168.1.60 dev enp0s3 src 192.168.1.50` হলে `LISTEN_IP` হলো `192.168.1.50`। LAN ও VPN-এ `SERVER_IP` আর `LISTEN_IP` একই। কিছু cloud VPS-এ public IP মেশিনের ভেতরে দেখা যায় না, অর্থাৎ `ip -4 -br addr`-এ public IP থাকে না। তখন `LISTEN_IP` হবে `src`-এর private ঠিকানা, আর client query পাঠাবে public `SERVER_IP`-এ।
+আউটপুটে `src`-এর পরের ঠিকানাটি `LISTEN_IP`। যেমন `192.168.1.60 dev enp0s3 src 192.168.1.50` হলে `LISTEN_IP` হলো `192.168.1.50`। Client সরাসরি এই interface-এ query পাঠালে `SERVER_IP` ও `LISTEN_IP` একই। Public IP-তে cloud NAT থাকলে inbound DNS যে private interface-এ পৌঁছায়, `ip -4 -br addr` দিয়ে সেই ঠিকানাটি দেখে `LISTEN_IP` দাও। সে ক্ষেত্রে client public `SERVER_IP`-এ query পাঠাবে।
 
-### খ. BIND-এর লাইন বদলাও (Server)
+### খ. BIND খোলার আগে firewall-এ client সীমিত করো (Server)
+
+DNS-এর জন্য UDP ও TCP port 53 দুটোই লাগবে। সার্ভারে আগে থেকে পরিচালিত firewall থাকলে সেটির নিয়মেই নিচের source ও destination সীমা প্রয়োগ করো। UFW উদাহরণটি আলাদা ল্যাব server বা UFW দিয়ে পরিচালিত VPS-এর জন্য।
+
+```bash
+sudo apt install ufw
+sudo ufw status verbose
+```
+
+VPS-এ SSH দিয়ে ঢুকে থাকলে বর্তমান SSH source আর আসল port দেখো। `$SSH_CONNECTION`-এ প্রথম মানটি source IP এবং শেষটি server-এর SSH port। UFW চালু করার আগে এই সংযোগের জন্য কার্যকর allow rule আছে কি না নিশ্চিত করো। প্রয়োজন হলে `SSH_SOURCE` ও `SSH_PORT` বদলে নিচের rule দাও।
+
+```bash
+printf '%s\n' "$SSH_CONNECTION"
+sudo ufw allow from SSH_SOURCE to any port SSH_PORT proto tcp
+```
+
+প্রতিটি অনুমোদিত `CLIENT_IP` বা subnet-এর জন্য `LISTEN_IP`-এ এই দুইটি rule দাও। সব placeholder নিজের মান দিয়ে বদলাও।
+
+```bash
+sudo ufw allow from CLIENT_IP to LISTEN_IP port 53 proto udp
+sudo ufw allow from CLIENT_IP to LISTEN_IP port 53 proto tcp
+sudo ufw status numbered
+```
+
+UFW আগে বন্ধ থাকলে `grep '^DEFAULT_INPUT_POLICY=' /etc/default/ufw` দিয়ে incoming policy দেখো। আলাদা ল্যাব সার্ভারে `DROP` বা `REJECT` থাকলে অননুমোদিত inbound packet আটকাবে। VPS-এ console access ও SSH rule নিশ্চিত করে `sudo ufw enable` চালাও এবং বর্তমান SSH session খোলা রেখে দ্বিতীয় session দিয়ে ঢুকে দেখো। চালু VPS-এ default policy পরিবর্তন করার আগে বিদ্যমান service ও SSH access যাচাই করো। `sudo ufw status verbose` ও `sudo ufw status numbered` দিয়ে confirm করো যে incoming default deny এবং কোনো বিস্তৃত rule অন্য client-কে এই endpoint-এ ঢুকতে দিচ্ছে না। বিদ্যমান broad rule থাকলে firewall-এর দায়িত্বে থাকা ব্যক্তির সঙ্গে ঠিক করে তারপর BIND-এর network listener খোলো। [Ubuntu firewall guide](https://ubuntu.com/server/docs/how-to/security/firewalls/)
+
+VPS-এ cloud firewall থাকলে BIND চালুর আগে নিচের নিয়মগুলোও মিলিয়ে নাও।
+
+| স্তর | কোথায় সেট করবে | কী দেবে |
+|---|---|---|
+| Cloud firewall | Provider-এর control panel | Public বা provider-private endpoint-এ UDP ও TCP 53-এর source হিসেবে অনুমোদিত client IP `/32` বা নির্দিষ্ট private CIDR দাও। SSH-এর বিদ্যমান অনুমতি সংরক্ষণ করো। |
+| Host firewall | VPS-এ UFW বা বিদ্যমান firewall | অনুমোদিত source থেকে `LISTEN_IP`-এর UDP ও TCP 53 allow করো। |
+| BIND | `/etc/bind/named.conf.options` | পরের ধাপে একই `CLIENT_IP` বা subnet `allow-query`-তে দাও। |
+
+VPN-এর ভেতর দিয়ে DNS query গেলে public interface-এ port 53-এর inbound rule দেওয়ার দরকার নেই। VPN-এর সংযোগের জন্য provider ও VPN-এর নিয়ম অনুসরণ করো।
+
+### গ. BIND-এর লাইন বদলাও (Server)
 
 ```bash
 sudo nano /etc/bind/named.conf.options
@@ -338,16 +374,16 @@ LAN-এর উদাহরণ:
 
 একাধিক client হলে প্রতিটির পরে `;` দাও, যেমন `allow-query { 127.0.0.1; 192.168.1.60; 192.168.1.61; };`। নিজের LAN-এর সব মেশিনকে দিতে চাইলে `192.168.1.0/24` লেখো। VPS-এ `any` বা বড় public range কখনো দিও না। `Ctrl+O`, `Enter`, তারপর `Ctrl+X` দিয়ে সেভ করে বের হও।
 
-কনফিগ চেক করে BIND restart করো।
+কনফিগ চেক করে চলমান BIND-কে নতুন listener ও allowlist পড়তে বলো।
 
 ```bash
 sudo named-checkconf -z
-sudo systemctl restart named
+sudo rndc reconfig
 systemctl is-active named
 ss -lntu 'sport = :53'
 ```
 
-`ss`-এর তালিকায় `127.0.0.1:53`-এর পাশাপাশি `LISTEN_IP:53` থাকলে BIND নেটওয়ার্কে শুনছে। শুধু `127.0.0.1:53` থাকলে `LISTEN_IP` ভুল হয়েছে।
+`ss`-এর তালিকায় `127.0.0.1:53`-এর পাশাপাশি `LISTEN_IP:53` থাকলে BIND নেটওয়ার্কে শুনছে। `LISTEN_IP:53` না থাকলে interface-এ ঠিকানাটি আছে কি না এবং BIND log-এ bind error আছে কি না দেখো।
 
 এবার জোনের `ns1` রেকর্ড client-এর নাগালের ঠিকানায় নাও।
 
@@ -362,7 +398,7 @@ sudo nano /var/lib/bind/campus-dns/db.campus.test
 ns1     IN A     192.168.1.50
 ```
 
-ওপরের `2` ও `192.168.1.50` উদাহরণ। ধাপ ৭ আগে করে থাকলে serial আগের মানের চেয়ে এক বেশি দাও। সেভ করে ধাপ ৭-এর মতো জোন reload করো। Zone file বদলের পরে restart নয়, সবসময় `rndc reload` দেবে।
+ওপরের `2` ও `192.168.1.50` উদাহরণ। ধাপ ৭ আগে করে থাকলে serial আগের মানের চেয়ে এক বেশি দাও। সেভ করে ধাপ ৭-এর মতো জোন reload করো। চালু zone file বদলানোর পর `rndc reload campus.test` দিয়ে পরিবর্তনটি প্রয়োগ করো।
 
 ```bash
 sudo named-checkconf -z
@@ -371,41 +407,6 @@ dig @127.0.0.1 ns1.campus.test. A +short
 ```
 
 শেষ লাইনে `SERVER_IP` দেখালে জোন আপডেট হয়েছে।
-
-### গ. Firewall-এ শুধু অনুমোদিত client-কে port 53 দাও (Server)
-
-DNS সাধারণত UDP 53 ব্যবহার করে। বড় উত্তর ও `+tcp` query যায় TCP 53 দিয়ে। তাই দুটো port খুলবে, কিন্তু শুধু `CLIENT_IP`-এর জন্য।
-
-```bash
-sudo apt install ufw
-```
-
-SSH দিয়ে সার্ভারে ঢুকে থাকলে, বিশেষ করে VPS-এ, firewall চালুর আগে SSH খোলা রাখো। না হলে সংযোগ হারাবে।
-
-```bash
-sudo ufw allow OpenSSH
-```
-
-এবার প্রতিটি `CLIENT_IP`-এর জন্য দুটো নিয়ম দাও, তারপর firewall চালু করো।
-
-```bash
-sudo ufw allow from CLIENT_IP to any port 53 proto udp
-sudo ufw allow from CLIENT_IP to any port 53 proto tcp
-sudo ufw enable
-sudo ufw status numbered
-```
-
-তালিকায় `53/udp` ও `53/tcp`-এর পাশে শুধু তোমার `CLIENT_IP` দেখাবে। `53`-এর পাশে `Anywhere` থাকলে `sudo ufw delete NUMBER` দিয়ে সেই নিয়ম মুছে দাও। `ufw enable`-এর পরে অনুমতি না দেওয়া সব inbound সংযোগ বন্ধ থাকে।
-
-**VPS-এ host firewall ও cloud firewall একসঙ্গে কাজ করে।** Provider-এর cloud firewall (Security Group, Cloud Firewall ইত্যাদি) VPS-এর বাইরে থাকে, আর `ufw` থাকে VPS-এর ভেতরে। Client-এর packet আগে cloud firewall, তারপর `ufw`, শেষে BIND-এর `allow-query` পার হয়। যেকোনো একটিতে আটকালে উত্তর আসবে না। তাই তিন জায়গাতেই একই `CLIENT_IP` দাও।
-
-| স্তর | কোথায় সেট করবে | কী দেবে |
-|---|---|---|
-| Cloud firewall | Provider-এর web panel | Inbound UDP 53 ও TCP 53, source `CLIENT_IP/32`। SSH 22 শুধু নিজের IP থেকে। |
-| Host firewall | VPS-এ `ufw` | ওপরের দুটো `ufw allow from CLIENT_IP` নিয়ম |
-| BIND | `/etc/bind/named.conf.options` | `allow-query { 127.0.0.1; CLIENT_IP; };` |
-
-Cloud firewall-এ source হিসেবে `0.0.0.0/0` বা `Anywhere` দিও না। Provider-এর private network হলে source-এ client-এর private IP দাও। VPN হলে DNS query VPN tunnel-এর ভেতর দিয়ে যায়। তখন cloud firewall-এ শুধু VPN-এর নিজের port লাগে, port 53 খুলবে না। Provider-এর cloud firewall না থাকলে `ufw` ও `allow-query`-ই সুরক্ষা দেয়।
 
 ### ঘ. দ্বিতীয় মেশিন থেকে রেকর্ড দেখাও (Client)
 
@@ -453,7 +454,7 @@ dig @$SERVER_IP campus.test. AXFR
 cat campus-trust.conf
 ```
 
-**Client**-এ একই নামের ফাইল বানাও এবং সার্ভারের তিনটি লাইন হুবহু বসাও। `Ctrl+O`, `Enter`, তারপর `Ctrl+X` দিয়ে সেভ করো।
+বিশ্বস্ত SSH session থেকে সার্ভারের public key নাও। **Client**-এ একই নামের ফাইল বানাও এবং সার্ভারের তিনটি লাইন হুবহু বসাও। `Ctrl+O`, `Enter`, তারপর `Ctrl+X` দিয়ে সেভ করো।
 
 ```bash
 nano campus-trust.conf
@@ -507,9 +508,13 @@ delv @$SERVER_IP -a campus-trust.conf +root=campus.test. portal.campus.test. A
 | ৪ | Server ও Client | সার্ভারের `campus-trust.conf`-এ শুধু public key, আর client-এর `delv`-এ `fully validated`। |
 | ৫ | Server ও Client | সার্ভারে IP বদলে `rndc reload`, client-এ নতুন IP। শেষে `192.0.2.10` ফেরানো। |
 
+### যাচাইয়ের পরিধি
+
+Ubuntu 24.04 ও BIND 9.18 দিয়ে আলাদা নেটওয়ার্কে অনুমোদিত ও অননুমোদিত client পরীক্ষা করা হয়েছে। Ubuntu 26.04 ও BIND 9.20-এ লোকাল ডেমো পরীক্ষা করা হয়েছে। VPS-এর NAT ও firewall নিয়ম আলাদা ল্যাব নেটওয়ার্কে যাচাই করা হয়েছে। নিজস্ব VPS-এ ডেমোর আগে provider-এর firewall দিয়ে একই client query চালাও।
+
 ### আবার শুধু লোকাল মোডে ফেরা (Server)
 
-`/etc/bind/named.conf.options`-এর দুটো লাইন আবার `listen-on { 127.0.0.1; };` ও `allow-query { 127.0.0.1; };` করো, তারপর `sudo named-checkconf -z` ও `sudo systemctl restart named` চালাও। Zone file-এ `ns1`-কে আবার `127.0.0.1` করে serial এক বাড়াও, তারপর `sudo named-checkconf -z` ও `sudo rndc reload campus.test` চালাও। Firewall-এর DNS নিয়ম মুছতে `sudo ufw status numbered` দেখে বড় নম্বর থেকে শুরু করে `sudo ufw delete NUMBER` চালাও, কারণ প্রতিবার মোছার পর নম্বর বদলে যায়। VPS হলে cloud firewall-এর port 53 নিয়মও মুছে দাও।
+`/etc/bind/named.conf.options`-এর দুটো লাইন আবার `listen-on { 127.0.0.1; };` ও `allow-query { 127.0.0.1; };` করো। তারপর `sudo named-checkconf -z` ও `sudo rndc reconfig` চালাও। Zone file-এ `ns1`-কে `127.0.0.1` করে serial এক বাড়াও এবং `sudo named-checkconf -z` ও `sudo rndc reload campus.test` চালাও। Firewall-এ এই ল্যাবের জন্য যোগ করা DNS rule-গুলো সরাও। UFW-এর ক্ষেত্রে `sudo ufw status numbered` দেখে সংশ্লিষ্ট rule-এর নম্বর নিশ্চিত করে `sudo ufw delete NUMBER` চালাও। একাধিক rule থাকলে নম্বর প্রতিবার নতুন করে চেক করো। VPS-এ এই ল্যাবের জন্য যোগ করা cloud DNS rule-ও সরাও।
 
 ## সমস্যা হলে কী দেখবে
 
@@ -521,10 +526,10 @@ delv @$SERVER_IP -a campus-trust.conf +root=campus.test. portal.campus.test. A
 | `delv`-এ `fully validated` আসে না | `campus-trust.conf`-এ এই মেশিনের তৈরি public key বসিয়েছ কি না আর query-তে `RRSIG` আসছে কি না দেখো। |
 | Reload-এর পরও পুরোনো IP | চালু zone file-এর IP এবং SOA serial চেক করো। কয়েক সেকেন্ড পর `dig` আবার চালাও। |
 | Client-এ `timed out` বা `no servers could be reached` | Server-এ `ss -lntu 'sport = :53'`-এ `LISTEN_IP:53` আছে কি না এবং `sudo ufw status numbered`-এ `CLIENT_IP` আছে কি না দেখো। VPS-এ cloud firewall-এর UDP ও TCP 53 নিয়মও দেখো। |
-| Client-এ `campus.test` query-তে `status: REFUSED` | `allow-query`-তে client-এর আসল IP নেই। Server-এ `sudo journalctl -u named -n 30 --no-pager` চালিয়ে `denied` লাইনে যে IP দেখায়, সেটি `allow-query` ও `ufw`-এ বসাও। |
+| Client-এ `campus.test` query-তে `status: REFUSED` | Server-এ `sudo journalctl -u named -n 30 --no-pager` চালিয়ে `denied` লাইনে query-র source IP দেখো। সেটি অনুমোদিত client-এর ঠিকানা কি না যাচাই করে প্রয়োজনে allowlist আপডেট করো। |
 | `ns1.campus.test.` এখনো `127.0.0.1` দেখায় | Zone file-এ `ns1` লাইন বদলে serial বাড়িয়েছ কি না দেখো। তারপর `sudo rndc reload campus.test` চালাও। |
 | আগে চলছিল, এখন নেটওয়ার্ক মোডে উত্তর আসে না | DHCP-তে সার্ভার বা client-এর IP বদলাতে পারে। ঠিকানাগুলো আবার খুঁজে `listen-on`, `allow-query`, `ns1` ও firewall নিয়ম আপডেট করো। |
-| Restart-এর পরে `campus.test` লোড হয় না, log-এ `journal out of sync with zone` | Zone file বদলে `rndc reload` না দিয়ে restart করা হয়েছে। `sudo rm /var/lib/bind/campus-dns/db.campus.test.jnl` চালিয়ে আবার `sudo systemctl restart named` করো। এই ফাইল শুধু unsigned জোনের পরিবর্তনের হিসাব রাখে। Zone file ও DNSSEC key যেমন আছে তেমনই থাকে। |
+| Restart-এর পরে `campus.test` লোড হয় না, log-এ `journal out of sync with zone` | zone file, journal এবং DNSSEC key-এর কপি রাখো। সর্বশেষ চালু source zone-এর backup থাকলে সেটি ফিরিয়ে কনফিগ যাচাই করো। Backup না থাকলে log-এ কোন ফাইলের journal দেখাচ্ছে তা নিশ্চিত করে [BIND-এর journal নির্দেশনা](https://bind9.readthedocs.io/en/v9.18.45/chapter6.html) অনুসরণ করো। |
 
 সার্ভিস বন্ধ থাকলে আগে status আর সাম্প্রতিক log দেখো। কনফিগ ঠিক থাকলে restart করে query চালাও। এই স্ক্রিনশটের জন্য ডেমো VM-এ BIND একবার বন্ধ করে আবার চালানো হয়েছে।
 

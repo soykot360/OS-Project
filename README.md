@@ -1,6 +1,6 @@
 # Campus DNS Lab
 
-ব্রাউজার থেকে DNS query করতে চাইলে [Nginx dashboard-এর Docker ও Ubuntu সেটআপ](frontend/README.md) দেখো। এতে domain ও record filter, DNSSEC যাচাই এবং লাইভ রেকর্ড পরিবর্তনের ডেমো আছে।
+ব্রাউজার থেকে DNS query করতে চাইলে [Ubuntu-তে সরাসরি Nginx dashboard সেটআপ](frontend/README.md) দেখো। এতে domain ও record filter, DNSSEC যাচাই এবং লাইভ রেকর্ড পরিবর্তনের ডেমো আছে।
 
 Ubuntu-র সাধারণ BIND 9 সার্ভিস দিয়ে `campus.test` চালাব। শিক্ষককে IP, alias, mail record আর DNSSEC দেখাব। ডিফল্ট ডেমো একটা Ubuntu PC বা Ubuntu VM-এই হবে। প্রথমবার প্যাকেজ ইনস্টলের জন্য ইন্টারনেট ও `sudo` লাগবে।
 

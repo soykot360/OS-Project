@@ -5,3 +5,4 @@
 K*.key
 K*.private
 K*.state
+/campus-trust.conf

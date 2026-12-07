@@ -85,11 +85,11 @@ Repo-তে এটি শুরুর zone file। Ubuntu-তে চালু �
 | ১০ | `ns1.campus.test.` authoritative name server। |
 | ১১–১৩ | `192.0.2.10`, `.20` এবং `.30` থেকে যথাক্রমে portal, mail ও library catalog-এর PTR। |
 
-Reverse lookup ও dashboard-এর sample query একসঙ্গে দেখতে [frontend গাইড](../frontend/README.md) খোলো। [BIND zone file guide](https://bind9.readthedocs.io/en/v9.18.27/chapter3.html)
+Reverse lookup ও dashboard-এর sample query একসঙ্গে দেখতে [রেকর্ড গাইড](../../setup/records.md) খোলো। [BIND zone file guide](https://bind9.readthedocs.io/en/v9.18.27/chapter3.html)
 
 ## নেটওয়ার্ক মোডে কোন লাইন বদলায়
 
-Repo-র ফাইলগুলো লোকাল ডিফল্ট রাখে। LAN বা VPS-এ client থেকে query নিতে হলে সার্ভারে বসানো কপির শুধু নিচের লাইনগুলো বদলাও। পুরো ধাপ, firewall ও client টেস্ট আছে মূল [README](../README.md)-র **নেটওয়ার্ক মোড** অংশে। টেবিলের IP উদাহরণ মাত্র।
+Repo-র ফাইলগুলো লোকাল ডিফল্ট রাখে। LAN বা VPS-এ client থেকে query নিতে হলে সার্ভারে বসানো কপির শুধু নিচের লাইনগুলো বদলাও। পুরো ধাপ, firewall ও client টেস্ট আছে [সেটআপ গাইড](../../setup/README.md)-এর **নেটওয়ার্ক মোড** অংশে। টেবিলের IP উদাহরণ মাত্র।
 
 | ফাইল ও লাইন | লোকাল ডিফল্ট | নেটওয়ার্ক মোডে | উদাহরণ |
 |---|---|---|---|

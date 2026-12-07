@@ -11,12 +11,13 @@ Ubuntu-তে ফাইলটি `/etc/bind/named.conf.options`-এ বসে।
 | ১ | `options {` | পুরো BIND সার্ভারে প্রযোজ্য সেটিংসের ব্লক শুরু করে। |
 | ২ | `directory "/var/cache/bind";` | BIND-এর working directory সেট করে। Relative path ব্যবহার করলে BIND এই ডিরেক্টরি থেকে সেটি খোঁজে। |
 | ৩ | `listen-on { 127.0.0.1; };` | BIND কেবল IPv4 loopback `127.0.0.1`-এ query শোনে। আলাদা port দেওয়া হয়নি বলে সাধারণ DNS port `53` ব্যবহার হয়। |
-| ৪ | `listen-on-v6 { none; };` | IPv6 ঠিকানায় DNS query শোনা বন্ধ করে। IPv4 দিয়ে করা query-তে `AAAA` রেকর্ড পাওয়া যায়। |
-| ৫ | `allow-query { 127.0.0.1; };` | `127.0.0.1` থেকে আসা DNS query অনুমোদন করে। ৩ নম্বর লাইন কোথায় শুনবে তা বলে। এই লাইন বলে কার query গ্রহণ করবে। |
-| ৬ | `allow-transfer { none; };` | অন্য DNS সার্ভারে পুরো জোন বা জোনের পরিবর্তন কপি করার zone transfer বন্ধ করে। |
-| ৭ | `recursion no;` | Client-এর হয়ে অন্য সার্ভার ঘুরে DNS উত্তর খোঁজার কাজ বন্ধ করে। এই ল্যাবে BIND `campus.test` জোনের authoritative উত্তর দেয়। |
-| ৮ | `dnssec-validation no;` | BIND-এর resolver-এ DNSSEC validation বন্ধ রাখে। জোন signing চলে `named.conf.local`-এর policy দিয়ে, আর ডেমোতে signature যাচাই করে `delv`। |
-| ৯ | `};` | `options` ব্লক শেষ করে। |
+| ৪ | `listen-on port 8053 tls none http default { 127.0.0.1; };` | Loopback port `8053`-এ BIND-এর DNS-over-HTTP listener চালায়। Nginx dashboard এই listener-এ wire message পাঠায়। |
+| ৫ | `listen-on-v6 { none; };` | IPv6 ঠিকানায় DNS query শোনা বন্ধ করে। IPv4 দিয়ে করা query-তে `AAAA` রেকর্ড পাওয়া যায়। |
+| ৬ | `allow-query { 127.0.0.1; };` | `127.0.0.1` থেকে আসা DNS query অনুমোদন করে। ৩ নম্বর লাইন কোথায় শুনবে তা বলে। এই লাইন বলে কার query গ্রহণ করবে। |
+| ৭ | `allow-transfer { none; };` | অন্য DNS সার্ভারে পুরো জোন বা জোনের পরিবর্তন কপি করার zone transfer বন্ধ করে। |
+| ৮ | `recursion no;` | Client-এর হয়ে অন্য সার্ভার ঘুরে DNS উত্তর খোঁজার কাজ বন্ধ করে। এই ল্যাবে BIND `campus.test` জোনের authoritative উত্তর দেয়। |
+| ৯ | `dnssec-validation no;` | BIND-এর resolver-এ DNSSEC validation বন্ধ রাখে। জোন signing চলে `named.conf.local`-এর policy দিয়ে, আর ডেমোতে signature যাচাই করে `delv`। |
+| ১০ | `};` | `options` ব্লক শেষ করে। |
 
 ## `named.conf.local` — forward ও reverse জোন এবং DNSSEC
 
@@ -94,7 +95,7 @@ Repo-র ফাইলগুলো লোকাল ডিফল্ট রাখ�
 | ফাইল ও লাইন | লোকাল ডিফল্ট | নেটওয়ার্ক মোডে | উদাহরণ |
 |---|---|---|---|
 | `named.conf.options` লাইন ৩ | `listen-on { 127.0.0.1; };` | `listen-on { 127.0.0.1; LISTEN_IP; };` | `listen-on { 127.0.0.1; 192.168.1.50; };` |
-| `named.conf.options` লাইন ৫ | `allow-query { 127.0.0.1; };` | `allow-query { 127.0.0.1; CLIENT_IP; };` | `allow-query { 127.0.0.1; 192.168.1.60; };` |
+| `named.conf.options` লাইন ৬ | `allow-query { 127.0.0.1; };` | `allow-query { 127.0.0.1; CLIENT_IP; };` | `allow-query { 127.0.0.1; 192.168.1.60; };` |
 | `db.campus.test` লাইন ৪ | `1 ; serial: increase after edits` | আগের serial-এর চেয়ে এক বেশি | `2 ; serial: increase after edits` |
 | `db.campus.test` লাইন ১২ | `ns1 IN A 127.0.0.1` | `ns1 IN A SERVER_IP` | `ns1 IN A 192.168.1.50` |
 

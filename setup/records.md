@@ -22,7 +22,7 @@ Dashboard-এর **Domain name** ও **Record type** থেকে নিচে�
 | Type | কী কাজ করে |
 |---|---|
 | `DNSKEY` | Signature যাচাইয়ের public key প্রকাশ করে। `campus.test` বা `library.test` দিয়ে দেখো। |
-| `RRSIG` | একই name ও type-এর DNS record set-এর digital signature রাখে। `portal.campus.test`-এর `A` query-তে **Verify DNSSEC** চালিয়ে raw output-এ দেখো। |
+| `RRSIG` | একই name ও type-এর DNS record set-এর digital signature রাখে। `portal.campus.test`-এর `A` query-তে **Request DNSSEC records** চালিয়ে raw output-এ দেখো। |
 | `NSEC` | পরের নাম ও বর্তমান নামের type list দিয়ে প্রমাণ করে কোনো নাম বা রেকর্ড নেই। |
 | `NSEC3` | DNS নামের hash ব্যবহার করে নাম বা রেকর্ড না থাকার প্রমাণ দেয়। |
 | `NSEC3PARAM` | জোনের NSEC3 chain তৈরির parameter রাখে। |
@@ -30,7 +30,7 @@ Dashboard-এর **Domain name** ও **Record type** থেকে নিচে�
 | `CDS` | Child zone থেকে parent-কে প্রস্তাবিত DS data জানায়। |
 | `CDNSKEY` | Child zone থেকে parent-কে DS তৈরির জন্য প্রস্তাবিত public DNSKEY জানায়। |
 
-ল্যাবের trust anchor স্থানীয় মেশিনে বসানো হয়। **Fully validated** দেখাতে [সেটআপের DNSSEC ধাপ](README.md#dnssec) অনুসরণ করো। Server-এর signing policy এবং parent delegation অনুযায়ী DNSSEC type-গুলোর উত্তর বদলায়।
+ল্যাবের trust anchor স্থানীয় মেশিনে বসানো হয়। Signature যাচাই করে Terminal-এ `fully validated` দেখাতে [সেটআপের DNSSEC ধাপ](README.md#dnssec) অনুসরণ করো। Server-এর signing policy এবং parent delegation অনুযায়ী DNSSEC type-গুলোর উত্তর বদলায়।
 
 ## অন্য যে রেকর্ডগুলো query করা যায়
 
@@ -61,10 +61,12 @@ Dashboard-এর **Domain name** ও **Record type** থেকে নিচে�
 - `NOERROR` ও ০ answer দেখালে নামটি থাকতে পারে কিন্তু চাওয়া type-এর রেকর্ড সেখানে নেই। যেমন `portal.campus.test`-এ `SSHFP` lookup।
 - `NXDOMAIN` মানে authoritative server জানিয়েছে নামটি জোনে নেই। যেমন `missing.campus.test`।
 - `REFUSED` মানে server query নিতে অস্বীকার করেছে। লোকাল ডেমোতে BIND শুধু নিজের configured zone-এর authoritative উত্তর দেয়।
-- সাধারণ lookup-এ **UDP 53** দিয়ে শুরু করো। বড় বা truncated response এবং TCP connectivity যাচাইয়ের জন্য **TCP 53** বেছে নাও। Dashboard-এর **Transport** field এবং lookup ফলাফলে এটি দেখা যায়। [RFC 7766](https://www.rfc-editor.org/rfc/rfc7766)
-- Browser Nginx-এর **HTTP 8080**-এ যায়। `SRV` উত্তরের `5060` হলো ঘোষিত SIP service-এর port।
+- সাধারণ lookup-এ **UDP 53** দিয়ে শুরু করো। বড় বা truncated response এবং TCP connectivity যাচাইয়ের জন্য **TCP 53** বেছে নাও। নিচের `dig` কমান্ডে দুটো transport পরীক্ষা করা যায়। [RFC 7766](https://www.rfc-editor.org/rfc/rfc7766)
+- Browser **HTTP 8080**-এ DNS message পাঠায়। Nginx সেটি BIND-এর loopback **8053**-এ পৌঁছে দেয়। `SRV` উত্তরের `5060` হলো ঘোষিত SIP service-এর port।
 
 ```bash
 dig @127.0.0.1 library.test. TXT +notcp +short
 dig @127.0.0.1 library.test. TXT +tcp +short
 ```
+
+BIND কিছু কম ব্যবহৃত type ফেরালে dashboard সেই record-এর raw hex value দেখায়। পূর্ণ DNS text format দেখতে Terminal-এ `dig` দিয়ে একই query চালাও।

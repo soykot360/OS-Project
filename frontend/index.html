@@ -161,15 +161,15 @@
             </div>
             <div class="field">
               <label for="transport">Transport</label>
-              <select id="transport" name="transport" aria-describedby="transport-help"><option value="udp">UDP (recommended)</option><option value="tcp">TCP</option></select>
+              <select id="transport" aria-describedby="transport-help"><option>DNS over HTTP</option></select>
             </div>
           </div>
           <div class="field" id="custom-type-field" hidden>
             <label for="custom-type">DNS TYPE number</label>
             <input id="custom-type" type="number" min="1" max="65534" step="1" placeholder="257 for CAA">
           </div>
-          <p class="transport-help" id="transport-help">DNS defaults to port 53 for both. Use UDP for routine lookups and TCP for large or truncated answers.</p>
-          <label class="check"><input type="checkbox" id="dnssec"> Verify DNSSEC</label>
+          <p class="transport-help" id="transport-help">Browser lookups use DNS over HTTP. In Terminal, dig uses UDP or TCP on port 53.</p>
+          <label class="check"><input type="checkbox" id="dnssec"> Request DNSSEC records</label>
           <label class="check"><input type="checkbox" id="auto-refresh"> Auto-refresh every 5 seconds</label>
           <button class="submit" id="submit-lookup" type="submit">Run lookup</button>
         </form>
@@ -209,7 +209,7 @@
           </div>
         </div>
         <details id="raw" hidden>
-          <summary>Raw dig output</summary>
+          <summary>DNS response details</summary>
           <div class="raw-body"><button id="copy" type="button">Copy output</button><pre id="raw-output"></pre></div>
         </details>
         <details id="validation" hidden>
@@ -219,6 +219,7 @@
       </section>
     </div>
   </main>
+  <script src="/dns.js"></script>
   <script>
     const $ = (id) => document.getElementById(id);
     const form = $('lookup');
@@ -246,7 +247,7 @@
       rcode.className = `rcode ${result.status === 'NOERROR' ? 'ok' : 'error'}`;
       rcode.textContent = result.status;
       rcode.hidden = false;
-      $('query-label').textContent = `${result.domain} · ${result.type} · ${result.transport} · Port ${result.server_port}`;
+      $('query-label').textContent = `${result.domain} · ${result.type} · DNS over HTTP · Port ${location.port || (location.protocol === "https:" ? 443 : 80)}`;
       $('server').textContent = result.server;
       $('time').textContent = result.query_ms === null ? '—' : `${result.query_ms} ms`;
       $('count').textContent = result.answers.length;
@@ -267,17 +268,14 @@
         REFUSED: 'BIND refused this query. Try a domain from the lab dropdown.',
       };
       showMessage(result.truncated
-        ? 'This UDP response was truncated. Choose TCP and run the lookup again.'
+        ? 'BIND marked the DNS response as truncated.'
         : messages[result.status] || `BIND returned ${result.status}.`);
       rawOutput.textContent = result.raw;
       raw.hidden = false;
       validation.hidden = !result.dnssec;
       if (result.dnssec) {
-        const labels = {
-          validated: 'Fully validated', failed: 'Validation failed', unavailable: 'Validation unavailable',
-        };
-        $('validation-status').textContent = labels[result.dnssec.status];
-        $('validation-status').className = `rcode ${result.dnssec.status === 'validated' ? 'ok' : 'error'}`;
+        $('validation-status').textContent = result.dnssec.status;
+        $('validation-status').className = 'rcode';
         $('validation-output').textContent = result.dnssec.raw;
       }
     }
@@ -291,7 +289,7 @@
       if (manual) {
         controls.forEach(control => control.disabled = true);
         $('submit-lookup').textContent = 'Looking up…';
-        $('query-label').textContent = `${filters.get('name')} · ${filters.get('type')} · ${filters.get('transport').toUpperCase()}`;
+        $('query-label').textContent = `${filters.get('name')} · ${filters.get('type')} · DNS over HTTP`;
         for (const id of ['server', 'time', 'count']) $(id).textContent = '—';
         rcode.hidden = true;
         raw.hidden = true;
@@ -308,9 +306,7 @@
         if (!reduceMotion.matches) animation = new Promise(resolve => setTimeout(resolve, 420));
       }
       try {
-        const response = await fetch(`/api/lookup?${filters}`, { signal: request.signal, cache: 'no-store' });
-        const data = await response.json();
-        if (!response.ok) throw new Error(data.error);
+        const data = await lookupBind(filters, request.signal);
         await animation;
         if (request.signal.aborted) return;
         copy.textContent = 'Copy output';

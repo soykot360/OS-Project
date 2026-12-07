@@ -5,7 +5,7 @@
 | সার্ভিস | লোকাল ঠিকানা | কাজ |
 |---|---|---|
 | BIND | `127.0.0.1:53` (UDP ও TCP) | দুইটি forward zone ও একটি IPv4 reverse zone-এর উত্তর দেয় |
-| Python | `127.0.0.1:8081` | Query পাঠায় ও DNSSEC ফল তৈরি করে |
+| BIND DNS-over-HTTP | `127.0.0.1:8053` | Nginx থেকে আসা browser query-র DNS response দেয় |
 | Nginx | `127.0.0.1:8080` | Browser-এ dashboard ও lookup API দেয় |
 
 ## শুরু করার আগে
@@ -30,10 +30,10 @@ sudo apt update
 
 ![Ubuntu Terminal-এ sudo apt update চালানোর স্ক্রিনশট](../docs/images/01-apt-update.png)
 
-Git, BIND, Nginx, Python এবং ডেমোর tools ইনস্টল করো।
+Git, BIND, Nginx এবং ডেমোর tools ইনস্টল করো।
 
 ```bash
-sudo apt install git ca-certificates bind9 bind9-utils config/bind9-dnsutils nano nginx python3 curl
+sudo apt install git ca-certificates bind9 bind9-utils bind9-dnsutils nano nginx curl
 ```
 
 `Do you want to continue?` এলে `Y` দিয়ে Enter চাপো।
@@ -43,7 +43,7 @@ sudo apt install git ca-certificates bind9 bind9-utils config/bind9-dnsutils nan
 ইনস্টল শেষ হলে প্যাকেজের নাম ও সংস্করণ দেখো।
 
 ```bash
-dpkg-query -W bind9 bind9-utils config/bind9-dnsutils nginx python3
+dpkg-query -W bind9 bind9-utils bind9-dnsutils nginx
 ```
 
 ![ইনস্টল হওয়া BIND প্যাকেজের নাম ও সংস্করণের স্ক্রিনশট](../docs/images/03-package-versions.png)
@@ -171,45 +171,39 @@ delv @127.0.0.1 -a campus-trust.conf +root=2.0.192.in-addr.arpa. 30.2.0.192.in-a
 
 `campus-trust.conf`-এ এই মেশিনের public DNSKEY থাকবে। BIND signing-এর private key `/var/lib/bind/campus-dns/`-এ রাখে। [BIND 9 DNSSEC Guide](https://bind9.readthedocs.io/en/v9.18.41/dnssec-guide.html)
 
-## ৭. Frontend, Python service ও Nginx config বসাও
+## ৭. Dashboard ও Nginx config বসাও
 
 | Repo-র ফাইল | Ubuntu-তে যেখানে যাবে |
 |---|---|
 | `frontend/index.html` | `/opt/campus-dns-dashboard/index.html` |
-| `frontend/app.py` | `/opt/campus-dns-dashboard/app.py` |
-| `campus-trust.conf` | `/opt/campus-dns-dashboard/campus-trust.conf` |
-| `config/systemd/campus-dns-dashboard.service` | `/etc/systemd/system/campus-dns-dashboard.service` |
+| `frontend/dns.js` | `/opt/campus-dns-dashboard/dns.js` |
 | `config/nginx/campus-dns-dashboard.conf` | `/etc/nginx/sites-available/campus-dns-dashboard` |
 
-সেটআপ ও চালু করার জন্য নিচের ব্লকটা একবারে চালাও। কোনো কমান্ডে error হলে পরের কমান্ড চালানোর আগে ব্লক থেমে যাবে।
+Ubuntu 24.04-এর Nginx `grpc_pass` দিয়ে BIND-এর HTTP/2 listener-এ DNS wire message relay করে। Browser `/dns-query`-তে query পাঠায় এবং BIND-এর response দেখায়। `8053` শুধু loopback-এ থাকে। [BIND listener configuration](https://bind9.readthedocs.io/en/v9.18.41/reference.html)
 
 ```bash
 (
   set -e
   sudo install -d -m 755 /opt/campus-dns-dashboard
-  sudo install -m 644 frontend/index.html frontend/app.py campus-trust.conf /opt/campus-dns-dashboard/
-  sudo install -m 644 config/systemd/campus-dns-dashboard.service /etc/systemd/system/
+  sudo install -m 644 frontend/index.html frontend/dns.js /opt/campus-dns-dashboard/
   sudo install -m 644 config/nginx/campus-dns-dashboard.conf /etc/nginx/sites-available/campus-dns-dashboard
   sudo ln -sfn /etc/nginx/sites-available/campus-dns-dashboard /etc/nginx/sites-enabled/campus-dns-dashboard
   sudo nginx -t
-  sudo systemctl daemon-reload
-  sudo systemctl enable campus-dns-dashboard nginx
-  sudo systemctl restart campus-dns-dashboard
-  sudo systemctl start nginx
+  sudo systemctl enable --now nginx
   sudo systemctl reload nginx
 )
 ```
 
-## ৮. Native services ও port 8080 যাচাই করো
+## ৮. BIND, Nginx ও port 8080 যাচাই করো
 
 ```bash
-systemctl is-active named campus-dns-dashboard nginx
-sudo ss -ltnp 'sport = :8080 or sport = :8081'
+systemctl is-active named nginx
+sudo ss -ltnp 'sport = :8080 or sport = :8053'
 curl -fsSI http://127.0.0.1:8080/
-curl -fsS 'http://127.0.0.1:8080/api/lookup?name=catalog.library.test&type=A&transport=tcp&dnssec=yes'
+dig @127.0.0.1 -p 8053 +http-plain catalog.library.test. A +short
 ```
 
-`is-active` তিনবার `active` দেখাবে। `ss`-এ `8080`-এ Nginx ও `8081`-এ Python থাকবে। প্রথম `curl`-এ `200 OK` ও `Server: nginx`, দ্বিতীয়টিতে `192.0.2.30` ও DNSSEC `validated` দেখাবে।
+`is-active` দুবার `active` দেখাবে। `8080`-এ Nginx, `8053`-এ BIND দেখা যাবে। `curl`-এ `200 OK` এবং `dig`-এ `192.0.2.30` দেখবে।
 
 ### Browser-এ dashboard খোলো
 
@@ -221,10 +215,11 @@ ssh -o ExitOnForwardFailure=yes -N -L 127.0.0.1:8080:127.0.0.1:8080 USER@SERVER_
 
 ### Dashboard-এ প্রথম lookup
 
-1. **Domain name** থেকে `catalog.library.test` নাও। **Record type**-এ `A`, **Transport**-এ `UDP` রেখে **Run lookup** চাপো।
-2. অপেক্ষার animation শেষে উত্তর `192.0.2.30` এবং `UDP · Port 53` দেখবে।
-3. **Verify DNSSEC** টিক দিয়ে **Transport**-এ `TCP` বেছে আবার lookup চালাও। `TCP · Port 53` ও `Fully validated` দেখবে।
-4. **Domain name** থেকে `192.0.2.30` নিয়ে **Record type**-এ `PTR` দিয়ে দেখো। উত্তর `catalog.library.test.` আসবে।
+1. **Domain name** থেকে `catalog.library.test` নাও। **Record type**-এ `A` দিয়ে **Run lookup** চাপো।
+2. অপেক্ষার animation শেষে IP `192.0.2.30` এবং `DNS over HTTP · Port 8080` দেখবে।
+3. **Request DNSSEC records** টিক দিয়ে আবার চালালে `RRSIG` এবং signature-এর তথ্য দেখাবে। Signature যাচাইয়ের জন্য ধাপ ৬-এর `delv` চালাও।
+4. **Domain name** থেকে `192.0.2.30` নিয়ে `PTR` lookup চালাও। উত্তর `catalog.library.test.` আসবে।
+5. Port `53`-এ UDP আর TCP দুটো দেখাতে [রেকর্ড গাইডের `dig` উদাহরণ](records.md) চালাও।
 
 ## ৯. লাইভ DNS রেকর্ড বদলে dashboard-এ দেখাও
 
@@ -301,7 +296,7 @@ dig @127.0.0.1 mail.campus.test. A +short
 
 ### সদস্য ৪ — DNSSEC signature ও validation
 
-- **প্রস্তুতি** — এই README-এর **DNSSEC দেখাও** অংশ অনুসরণ করে ডেমো মেশিনের public key দিয়ে repo ফোল্ডারে `campus-trust.conf` তৈরি করবে।
+- **প্রস্তুতি** — এই README-এর **৬. DNSSEC** ধাপ অনুসরণ করে ডেমো মেশিনের public key দিয়ে repo ফোল্ডারে `campus-trust.conf` তৈরি করবে।
 - **ব্যাখ্যা** — BIND DNS উত্তরে `RRSIG` দেয়। `delv` লোকাল trust anchor ব্যবহার করে ওই signature যাচাই করে।
 - **ডেমোয় দেখাবে** — `dig`-এর উত্তরে `A` ও `RRSIG` রেকর্ড এবং `delv`-এর আউটপুটে `fully validated`।
 
@@ -593,7 +588,7 @@ Ubuntu 24.04 ও BIND 9.18 দিয়ে আলাদা নেটওয়া
 | `config/bind/... No such file or directory` | `cd OS-Project` করে `ls config/bind` দিয়ে দেখো তুমি ঠিক ফোল্ডারে আছ কি না। |
 | `named-checkconf`-এ error | আউটপুটে যে ফাইল ও লাইন দেখায় সেটি আগে ঠিক করো। তারপর আবার চেক করো। |
 | Dashboard খুলছে না | ধাপ ৮-এর `curl` ও `ss` দিয়ে `8080` দেখো। Server আলাদা হলে SSH tunnel খুলে রাখো। |
-| Dashboard-এ HTTP `502` | `sudo journalctl -u campus-dns-dashboard -n 30 --no-pager` দিয়ে Python সার্ভিসের log দেখো। |
+| Dashboard-এ HTTP `502` | `sudo journalctl -u named -n 30 --no-pager` ও `sudo tail -n 20 /var/log/nginx/error.log` দিয়ে BIND ও Nginx-এর log দেখো। |
 | DNS query-তে connection refused | `systemctl status named --no-pager` ও `sudo journalctl -u named -n 30 --no-pager` দেখো। |
 | `delv`-এ `fully validated` আসে না | `campus-trust.conf`-এ এই মেশিনের তৈরি public key বসিয়েছ কি না আর query-তে `RRSIG` আসছে কি না দেখো। |
 | Reload-এর পরও পুরোনো IP | চালু zone file-এর IP এবং SOA serial চেক করো। কয়েক সেকেন্ড পর `dig` আবার চালাও। |
@@ -639,3 +634,22 @@ sudo rndc reload campus.test
 ```
 
 এরপর ধাপ ৬-এ trust file-এ তিনটি key বসাও, ধাপ ৭-এ dashboard install করো এবং ধাপ ৮-এ ফল যাচাই করো। পরে dashboard বা Nginx config আপডেট হলে ধাপ ৭ আবার চালাতে পারো।
+
+### পুরোনো dashboard থেকে আপডেট
+
+আগের dashboard চালু থাকলে `/etc/bind/named.conf.options` ফাইলে `options` ব্লকের ভেতর নিচের লাইনটি যোগ করো। LAN বা VPS-এর জন্য আগে বসানো IP-গুলো রেখে দাও।
+
+```conf
+listen-on port 8053 tls none http default { 127.0.0.1; };
+```
+
+```bash
+sudo named-checkconf -z
+sudo rndc reconfig
+```
+
+ধাপ ৭ ও ৮ শেষ করো। তারপর পুরোনো service থাকলে বন্ধ করো।
+
+```bash
+sudo systemctl disable --now campus-dns-dashboard
+```

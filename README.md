@@ -1,35 +1,30 @@
 # Campus DNS Lab
 
-Ubuntu-তে BIND 9 দিয়ে authoritative DNS server ও DNSSEC সেটআপের OS project। ল্যাবে `campus.test`, `library.test` এবং `192.0.2.0/24`-এর reverse zone আছে। Dashboard থেকে domain name ও record type বেছে BIND-এর আসল DNS response দেখা যায়। লোকাল ও রিমোট চালুর লাইন একই config ফাইলে আছে। Browser-এর DNS-over-HTTP request Nginx থেকে সরাসরি BIND-এ যায়।
+Ubuntu-তে BIND 9 দিয়ে একটি DNS server সেটআপের OS project। একটাই ল্যাব জোন `campus.test`। ডেমোতে `A`, `AAAA`, `CNAME`, `MX` এবং DNSSEC signature যাচাই দেখানো হবে।
 
-- [Ubuntu-তে ধাপে ধাপে সম্পূর্ণ সেটআপ](setup/README.md)
-- [LAN, VPN ও VPS কনফিগ](config/README.md)
-- [প্রতিটি DNS record type-এর কাজ ও ডেমো query](setup/records.md)
-- [BIND config ও zone file-এর লাইন ধরে ব্যাখ্যা](config/bind/README.md)
-- [Nginx config-এর লাইন ধরে ব্যাখ্যা](config/nginx/README.md)
-- [Dashboard-এর HTML ও JavaScript-এর কোন অংশ কী করে](frontend/README.md)
+- [পাঁচ সদস্যের কাজ ও ধাপে ধাপে Ubuntu setup](setup/README.md)
+- [Local ও Public config](config/README.md)
+- [চারটি DNS record-এর কাজ ও test command](setup/records.md)
+- [BIND config ও zone file](config/bind/README.md)
+- [Nginx ও dashboard code](config/nginx/README.md) · [HTML ও JavaScript](frontend/README.md)
 
-Ubuntu-র বিদ্যমান BIND config-এ শুধু প্রয়োজনীয় লাইন edit করো। প্রজেক্টের জোন, settings ও Nginx site আলাদা ফাইল হিসেবে কপি হয়।
+## এই প্রজেক্টে কী শেখা হবে
 
-একই Ubuntu মেশিনে BIND UDP ও TCP port `53`-এ চলে। সেটআপ শেষে Nginx dashboard [127.0.0.1:8080](http://127.0.0.1:8080/)-এ খুলবে। সম্পূর্ণ গাইডে Ubuntu-তে নেওয়া স্ক্রিনশট, পাঁচ সদস্যের ডেমো এবং LAN বা VPS-এর ধাপ আছে।
-
-## একটি lookup কীভাবে কাজ করে
-
-```text
-Browser (index.html + dns.js)
-  → POST /dns-query → Nginx (127.0.0.1:8080)
-  → BIND (127.0.0.1:8053) → চালু zone data
-  ← DNS response ← Nginx ← BIND
-```
-
-Terminal-এর `dig` ও `delv` সরাসরি BIND-এর `53` port ব্যবহার করে। Dashboard-এ BIND-এর DNS record ও signature দেখা যায়। Trust anchor দিয়ে signature যাচাই করে `delv`।
-
-## Repo-র ফোল্ডার
-
-| ফোল্ডার | যা আছে |
+| লক্ষ্য | যে কাজটি দেখাবে |
 |---|---|
-| [setup/](setup/) | Ubuntu সেটআপ, যাচাই, ডেমো ও record reference |
-| [config/bind/](config/bind/) | BIND settings, তিনটি zone file ও লাইন ধরে ব্যাখ্যা |
-| [config/nginx/](config/nginx/) | Port `8080`-এর Nginx site config |
+| DNS architecture | Client-এর query authoritative BIND কীভাবে পায় ও নিজের জোনের উত্তর দেয়। |
+| Zone configuration | `campus.test` জোনটি config-এ ঘোষণা, zone file ও SOA serial পরিবর্তন, তারপর reload। |
+| Record management | `A`, `AAAA`, `CNAME` ও `MX` আলাদা করে query করা। |
+| DNSSEC | BIND-এর signature, public trust anchor ও `delv` দিয়ে যাচাই। |
+
+## কোন ফোল্ডারে কী আছে
+
+| ফোল্ডার | কাজ |
+|---|---|
+| [setup/](setup/) | Ubuntu setup, পাঁচ সদস্যের ভাগ, পরীক্ষার কমান্ড ও record guide |
+| [config/bind/](config/bind/) | BIND options, এক জোনের config এবং zone file |
+| [config/nginx/](config/nginx/) | Dashboard site config |
 | [frontend/](frontend/) | Browser dashboard ও DNS message পড়ার JavaScript |
-| [docs/images/](docs/images/) | Ubuntu সেটআপ ও ডেমোর আসল স্ক্রিনশট |
+| [docs/images/](docs/images/) | Ubuntu-তে নেওয়া ডেমোর স্ক্রিনশট |
+
+লোকাল সেটআপ শেষে [127.0.0.1:8080](http://127.0.0.1:8080/) থেকে হাতে lookup করা যাবে। Browser-এর query Nginx হয়ে BIND-এ যায়। Terminal-এর `dig` ও `delv` সরাসরি BIND-এর port `53` ব্যবহার করে।

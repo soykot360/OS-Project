@@ -1,12 +1,6 @@
 // Encode DNS queries and read BIND's binary HTTP responses (RFC 1035 and RFC 8484).
-const DNS_TYPES = {
-  A: 1, NS: 2, CNAME: 5, SOA: 6, HINFO: 13, MX: 15, TXT: 16, RP: 17,
-  AAAA: 28, LOC: 29, SRV: 33, NAPTR: 35, CERT: 37, DNAME: 39, DS: 43, SSHFP: 44,
-  IPSECKEY: 45, RRSIG: 46, NSEC: 47, DNSKEY: 48, DHCID: 49, NSEC3: 50, NSEC3PARAM: 51,
-  TLSA: 52, SMIMEA: 53, OPENPGPKEY: 61, CSYNC: 62, ZONEMD: 63, SVCB: 64, HTTPS: 65,
-  CDNSKEY: 60, CDS: 59, URI: 256, CAA: 257,
-};
-const DNS_NAMES = Object.fromEntries(Object.entries(DNS_TYPES).map(([name, code]) => [code, name]));
+const QUERY_TYPES = { A: 1, AAAA: 28, CNAME: 5, MX: 15 };
+const DNS_NAMES = { 1: 'A', 2: 'NS', 5: 'CNAME', 6: 'SOA', 15: 'MX', 28: 'AAAA', 46: 'RRSIG', 47: 'NSEC' };
 const DNS_STATUSES = ['NOERROR', 'FORMERR', 'SERVFAIL', 'NXDOMAIN', 'NOTIMP', 'REFUSED'];
 const encoder = new TextEncoder();
 const decoder = new TextDecoder();
@@ -22,11 +16,8 @@ function queryName(input) {
 }
 
 function encodeQuery(input, type, dnssec) {
-  const match = /^TYPE(\d{1,5})$/.exec(type);
-  const code = match ? Number(match[1]) : DNS_TYPES[type];
-  if (!Number.isInteger(code) || code < 1 || code > 65534 || [12, 41, 249, 250, 251, 252, 253, 254, 255].includes(code)) {
-    throw new Error('Choose a DNS record type or enter its IANA type number.');
-  }
+  const code = QUERY_TYPES[type];
+  if (!Number.isInteger(code)) throw new Error('Choose A, AAAA, CNAME, or MX.');
   const name = queryName(input);
   const question = name.split('.').flatMap(label => [label.length, ...encoder.encode(label)]);
   const header = [0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, Number(dnssec)];
@@ -90,33 +81,14 @@ function decodeReply(buffer) {
         return bestStart < 0 ? blocks.join(':')
           : `${blocks.slice(0, bestStart).join(':')}::${blocks.slice(bestStart + bestLength).join(':')}`;
       }
-      case 'NS': case 'CNAME': case 'DNAME': return names(start);
+      case 'NS': case 'CNAME': return names(start);
       case 'MX': return `${u16(start)} ${names(start + 2)}`;
-      case 'SRV': return `${u16(start)} ${u16(start + 2)} ${u16(start + 4)} ${names(start + 6)}`;
       case 'SOA': {
         const primary = readName(start);
         const contact = readName(primary.next);
         const numbers = Array.from({ length: 5 }, (_, i) => u32(contact.next + i * 4));
         return [primary.name, contact.name, ...numbers].join(' ');
       }
-      case 'TXT': case 'HINFO': {
-        const pieces = [];
-        for (let i = start; i < end;) {
-          const length = bytes[i++];
-          if (i + length > end) throw new Error('Invalid DNS character string.');
-          pieces.push(JSON.stringify(text(i, i + length)));
-          i += length;
-        }
-        return pieces.join(' ');
-      }
-      case 'CAA': {
-        const tagEnd = start + 2 + bytes[start + 1];
-        return `${bytes[start]} ${text(start + 2, tagEnd)} ${JSON.stringify(text(tagEnd, end))}`;
-      }
-      case 'DNSKEY': case 'CDNSKEY':
-        return `${u16(start)} ${bytes[start + 2]} ${bytes[start + 3]} ${base64(part.subarray(4))}`;
-      case 'DS': case 'CDS':
-        return `${u16(start)} ${bytes[start + 2]} ${bytes[start + 3]} ${hex(part.subarray(4))}`;
       case 'RRSIG': {
         const signer = readName(start + 18);
         const utc = seconds => new Date(seconds * 1000).toISOString().replace(/\D/g, '').slice(0, 14);
@@ -124,10 +96,6 @@ function decodeReply(buffer) {
           utc(u32(start + 8)), utc(u32(start + 12)), u16(start + 16), signer.name,
           base64(bytes.subarray(signer.next, end))].join(' ');
       }
-      case 'SSHFP': return `${bytes[start]} ${bytes[start + 1]} ${hex(part.subarray(2))}`;
-      case 'TLSA': case 'SMIMEA':
-        return `${bytes[start]} ${bytes[start + 1]} ${bytes[start + 2]} ${hex(part.subarray(3))}`;
-      case 'URI': return `${u16(start)} ${u16(start + 2)} ${JSON.stringify(text(start + 4, end))}`;
       default: return `\\# ${part.length} ${hex(part)}`;
     }
   }
@@ -164,13 +132,13 @@ function decodeReply(buffer) {
   };
 }
 
-async function lookupBind(filters, signal) {
+async function lookupBind(filters) {
   const domain = filters.get('name');
   const type = filters.get('type');
   const dnssec = filters.get('dnssec') === 'yes';
   const started = performance.now();
   const response = await fetch('/dns-query', {
-    method: 'POST', body: encodeQuery(domain, type, dnssec), signal, cache: 'no-store',
+    method: 'POST', body: encodeQuery(domain, type, dnssec), cache: 'no-store',
     headers: { 'Content-Type': 'application/dns-message', Accept: 'application/dns-message' },
   });
   if (!response.ok || !response.headers.get('content-type')?.startsWith('application/dns-message')) {

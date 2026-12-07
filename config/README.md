@@ -1,81 +1,82 @@
-# একই config দিয়ে লোকাল ও রিমোট সেটআপ
+# Local ও Public কনফিগ
 
-Ubuntu server-এ প্রথমে [মূল সেটআপের ধাপ ১–৮](../setup/README.md) শেষ করো। BIND ও Nginx-এর একই ফাইলে দুই মোডের লাইন আছে। প্রথমবার লোকাল মোড চালু থাকে। প্রয়োজন হলে সার্ভারে বসানো কপির comment খুলে রিমোট মোড চালু করো।
-
-| কাজ | Repo-র ফাইল | সার্ভারে যে ফাইল edit করবে |
+| মোড | BIND | Nginx |
 |---|---|---|
-| BIND listener ও অনুমোদিত DNS client | [campus-dns.options.conf](bind/campus-dns.options.conf) | `/etc/bind/campus-dns.options.conf` |
-| Nginx dashboard listener ও অনুমোদিত browser | [campus-dns-dashboard.conf](nginx/campus-dns-dashboard.conf) | `/etc/nginx/sites-available/campus-dns-dashboard` |
-| Zone declarations ও DNS records | [BIND ফোল্ডার](bind/README.md) | `/etc/bind/campus-dns.zones.conf` এবং `/var/lib/bind/campus-dns/` |
+| **Local** (ডিফল্ট) | `127.0.0.1:53`, UDP/TCP | `127.0.0.1:8080` |
+| **Public** | Loopback ও নির্বাচিত server interface-এ UDP/TCP `53`। দূরের client `campus.test` query করতে পারে। | Loopback ও নির্বাচিত interface-এ HTTP `8080`। |
 
-ফাইলের উদাহরণে `192.168.1.50` হলো server-এর interface IP এবং `192.168.1.60` হলো অনুমোদিত client-এর IP। Remote mode চালুর আগে দুটোই নিজের IP দিয়ে বদলাও। একাধিক মেশিনের জন্য প্রতিটির IP বা অনুমোদিত LAN/VPN subnet বসাতে পারো।
+একই [BIND options](bind/campus-dns.options.conf) ও [Nginx site config](nginx/campus-dns-dashboard.conf)-এ দুই মোডের লাইন আছে। BIND-এর dashboard endpoint `8053` দুই মোডেই loopback-এ থাকে। BIND recursion ও zone transfer বন্ধ রাখে এবং পুনরাবৃত্ত UDP response-এর হার সীমিত করে। [ISC BIND response rate limiting](https://bind9.readthedocs.io/en/v9.18.30/reference.html)
 
-## লোকাল মোড
+## Local মোড
 
-BIND-এ **Local mode**-এর দুইটি লাইন সক্রিয় রাখো। Nginx-এ `listen 127.0.0.1:8080;` সক্রিয় রাখো এবং **Direct remote access**-এর চারটি directive comment করা রাখো। নিজের browser-এ [127.0.0.1:8080](http://127.0.0.1:8080/) খোলো।
+[সেটআপ গাইড](../setup/README.md)-এর সদস্য ১–৫-এর ধাপ শেষ করো। BIND ও Nginx-এর config-এ **Local mode** সক্রিয় রাখো। একই মেশিনের browser-এ [127.0.0.1:8080](http://127.0.0.1:8080/) খোলো।
 
-## রিমোট DNS
-
-1. [নেটওয়ার্ক মোড](../setup/README.md#network-mode) থেকে server ও client IP বের করো। Firewall-এ শুধু অনুমোদিত client-এর জন্য UDP এবং TCP `53` খোলো।
-2. চালু BIND options খুলে **Local mode**-এর দুইটি লাইন `//` দিয়ে comment করো। **Remote mode**-এর `listen-on` ও `allow-query` থেকে `//` সরিয়ে server ও client IP বসাও। নিচের **Shared by both modes** অংশ সক্রিয় রাখো। এতে Nginx-এর BIND endpoint `8053` শুধু loopback-এ থাকবে।
-
-   ```bash
-   sudo nano /etc/bind/campus-dns.options.conf
-   sudo named-checkconf -z
-   sudo rndc reconfig
-   ```
-
-3. অন্য মেশিন থেকে নিজের server IP দিয়ে UDP ও TCP lookup চালাও। দুটোতেই `192.0.2.30` আসবে।
-
-   ```bash
-   dig @192.168.1.50 catalog.library.test. A +notcp +short
-   dig @192.168.1.50 catalog.library.test. A +tcp +short
-   ```
-
-## VPS ও দূরের মেশিনে SSH tunnel
-
-Nginx-এর loopback listener সক্রিয় থাকলেই tunnel চলবে। Client-এর Terminal-এ `USER` ও `SERVER_IP` বদলে চালাও।
+Server আলাদা হলে এই local dashboard SSH tunnel দিয়েও দেখা যায়। Client-এ `USER` ও `SERVER_IP` নিজের ঠিকানা দিয়ে বদলে চালাও।
 
 ```bash
 ssh -o ExitOnForwardFailure=yes -N -L 127.0.0.1:18081:127.0.0.1:8080 USER@SERVER_IP
 ```
 
-Terminal খোলা রেখে client-এর browser-এ [127.0.0.1:18081](http://127.0.0.1:18081/) খোলো। এই পদ্ধতিতে VPS-এর public firewall-এ `8080` খুলতে হয় না।
+Terminal খোলা রেখে client-এর browser-এ [127.0.0.1:18081](http://127.0.0.1:18081/) খোলো।
 
-<a name="direct-dashboard"></a>
+<a name="public-mode"></a>
 
-## Private LAN বা VPN-এ সরাসরি dashboard
+## Public মোড
 
-1. UFW ব্যবহার করলে server-এ নিচের rule-এ `CLIENT_IP` ও `LISTEN_IP` বদলে চালাও। Provider firewall থাকলে একই client এবং private destination সেখানে বসাও।
+প্রথমে Local মোডে কাজ করছে কি না দেখে নাও। Server-এ `ip -4 -br addr` চালাও।
+
+| নাম | কী বসবে |
+|---|---|
+| `LISTEN_IP` | Server-এর যে interface-এ request আসবে তার IPv4। VPS-এর public IP যদি NAT দিয়ে আসে, এই মানটি সাধারণত VM-এর private IPv4। |
+| `SERVER_IP` | বাইরে থেকে client যে public IPv4-এ পৌঁছাবে। সরাসরি LAN-এ পরীক্ষা করলে server-এর LAN IPv4। |
+
+Config-এ `192.0.2.50` হলো উদাহরণ। ওই জায়গায় `LISTEN_IP` বসাও।
+
+1. **BIND** — `sudo nano /etc/bind/campus-dns.options.conf` চালাও। **Local mode**-এর `listen-on` ও `allow-query`-এ `//` যোগ করো। **Public mode**-এ ওই দুইটি লাইনের `//` সরাও ও interface IP বসাও। `allow-query { any; };` ল্যাবের authoritative records বাইরে থেকে query করতে দেয়।
+
+2. **Nginx** — `sudo nano /etc/nginx/sites-available/campus-dns-dashboard` চালাও। Public অংশের `listen 192.0.2.50:8080;` থেকে `#` সরিয়ে interface IP বসাও। Loopback listener সক্রিয় রাখো। আগের আলাদা access snippet ব্যবহার করলে পুরোনো `include` লাইন সরাও। Dashboard endpoint প্রতি client IP-এর lookup rate সীমিত করে। [NGINX request limiting](https://nginx.org/en/docs/http/ngx_http_limit_req_module.html)
+
+3. **জোনের name server ঠিকানা বসাও।** `sudo nano /var/lib/bind/campus-dns/db.campus.test` চালিয়ে `ns1 IN A`-এর ঠিকানায় `SERVER_IP` দাও এবং SOA serial এক বাড়াও। এতে client জোনের name server-এর ব্যবহারযোগ্য ঠিকানা পাবে। `campus.test`-এর ডেমো `A`-এর মান `192.0.2.10` রাখতে পারো।
+
+4. **Config যাচাই করে reload দাও।**
 
    ```bash
-   sudo ufw allow from CLIENT_IP to LISTEN_IP port 8080 proto tcp
+   sudo named-checkconf -z
+   sudo nginx -t
+   ```
+
+   দুইটি check সফল হলে চালাও।
+
+   ```bash
+   sudo rndc reconfig
+   sudo rndc reload campus.test
+   sudo systemctl reload nginx
+   sudo ss -lntu 'sport = :53 or sport = :8080'
+   ```
+
+5. **Port খুলে দাও।** Existing host firewall ও VPS provider firewall-এ Public DNS-এর জন্য UDP/TCP `53` এবং dashboard-এর জন্য TCP `8080` allow করো। Router বা VPS NAT থাকলে public port-গুলো server interface-এ forward করো। UFW চালু থাকলে উদাহরণটি `LISTEN_IP` দিয়ে চালাও। [Ubuntu firewall guide](https://ubuntu.com/server/docs/how-to/security/firewalls/)
+
+   ```bash
+   sudo ufw allow to LISTEN_IP port 53 proto udp
+   sudo ufw allow to LISTEN_IP port 53 proto tcp
+   sudo ufw allow to LISTEN_IP port 8080 proto tcp
    sudo ufw status numbered
    ```
 
-2. চালু Nginx site file খোলো। **Direct remote access** অংশে server ও client IP বদলাও এবং নিচের চারটি directive-এর শুরু থেকে `#` সরাও। `listen 127.0.0.1:8080;` সক্রিয় রাখো। একাধিক client হলে তাদের `allow` লাইন `deny all;`-এর আগে দাও। [Nginx access module](https://nginx.org/en/docs/http/ngx_http_access_module.html)
+6. **অন্য মেশিন থেকে পরীক্ষা করো।** নিচের উদাহরণে public `SERVER_IP` বসাও।
 
    ```bash
-   sudo nano /etc/nginx/sites-available/campus-dns-dashboard
+   SERVER_IP=192.0.2.50
+   dig @"$SERVER_IP" campus.test. A +notcp +short
+   dig @"$SERVER_IP" campus.test. A +tcp +short
+   dig @"$SERVER_IP" ns1.campus.test. A +short
+   curl -fsSI "http://$SERVER_IP:8080/"
    ```
 
-   ```nginx
-   listen 192.168.1.50:8080;
-   allow 127.0.0.1;
-   allow 192.168.1.60;
-   deny all;
-   ```
+   প্রথম দুটি DNS query-তে `192.0.2.10`, `ns1` query-তে server IP এবং HTTP-তে `200 OK` দেখবে। Browser-এ `http://SERVER_IP:8080/` খুলে চারটি lookup দেখাও। DNSSEC যাচাই করতে client-এ `campus-trust.conf` নিয়ে [সদস্য ৪-এর delv কমান্ড](../setup/README.md#dnssec)-এ `@127.0.0.1`-এর জায়গায় server address বসাও।
 
-   আগের release-এর আলাদা `campus-dns-dashboard-access.conf` snippet চালু থাকলে, তার IP-গুলো এই block-এ এনে পুরোনো `include` লাইন সরাও। এতে একই listener দুবার ঘোষণা হবে না।
+`campus.test` একটি ল্যাবের নাম। বাইরে থেকে `dig @SERVER_IP` দিয়ে এই authoritative server-কে সরাসরি query করা যায়। [RFC 2606](https://www.rfc-editor.org/rfc/rfc2606)
 
-3. যাচাই করে Nginx reload দাও।
+### আবার Local মোডে ফেরা
 
-   ```bash
-   sudo nginx -t
-   sudo systemctl reload nginx
-   sudo ss -ltn 'sport = :8080'
-   ```
-
-4. Client-এর browser-এ server-এর private IP দিয়ে `http://192.168.1.50:8080/` খোলো। `catalog.library.test`-এর `A` lookup-এ `192.0.2.30` দেখবে। অনুমতি নেই এমন client-এর request Nginx পর্যন্ত পৌঁছালে `403 Forbidden` আসবে।
-
-লোকাল মোডে ফিরতে Nginx-এর remote block-এর চারটি directive আবার `#` দিয়ে comment করো। Config চেক করে reload দাও ও এই ল্যাবের জন্য যোগ করা `8080/tcp` firewall rule সরাও। BIND-এ remote লাইনের বদলে local লাইন সক্রিয় করে `sudo named-checkconf -z` ও `sudo rndc reconfig` চালাও।
+BIND-এর Public দুইটি লাইন ও Nginx-এর Public listener comment করো। BIND-এর Local দুইটি লাইন সক্রিয় করে config check ও reload দাও। চালু zone file-এ `ns1` আবার `127.0.0.1` করে serial বাড়িয়ে জোন reload করো। এরপর এই ল্যাবের জন্য যোগ করা public firewall ও NAT rules সরাও।

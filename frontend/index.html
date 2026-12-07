@@ -9,7 +9,7 @@
     :root {
       color-scheme: light;
       --ink: #13233a; --muted: #51647c; --line: #d9e3ef; --surface: #fff;
-      --blue: #2458d3; --blue-dark: #1947b8; --blue-soft: #edf3ff;
+      --blue: #2458d3; --blue-dark: #1947b8;
       --mono: ui-monospace, 'SFMono-Regular', Consolas, 'Liberation Mono', monospace;
       font-family: system-ui, sans-serif; background: #f4f7fc; color: var(--ink);
     }
@@ -37,17 +37,11 @@
     .field label { display: block; margin-bottom: .38rem; font-size: .84rem; font-weight: 700; }
     .field input, .field select { width: 100%; min-width: 0; height: 2.65rem; padding: .45rem .62rem; background: #fff; color: var(--ink); border: 1px solid #a6b8d0; border-radius: .45rem; }
     .field input { font-size: .9rem; }
-    .two-fields { display: grid; grid-template-columns: 1fr 1fr; gap: .65rem; }
-    .two-fields .field { margin-top: 0; }
-    .transport-help { margin: 0 0 .85rem; font-size: .78rem; line-height: 1.45; color: var(--muted); }
+    #alias-hint { margin: .45rem 0 0; font-size: .8rem; color: var(--muted); }
     .check { display: flex; align-items: center; gap: .46rem; font-size: .87rem; color: var(--muted); margin-bottom: 1.05rem; }
     .check input { width: 16px; height: 16px; margin: 0; accent-color: var(--blue); }
     .submit { width: 100%; min-height: 2.75rem; border: 0; border-radius: .45rem; background: var(--blue); color: #fff; font-weight: 700; }
     .submit:hover:not(:disabled) { background: var(--blue-dark); }
-    .presets { display: grid; grid-template-columns: 1fr 1fr; gap: .48rem; padding-top: 1rem; margin-top: 1.15rem; border-top: 1px solid var(--line); }
-    .presets p { grid-column: 1 / -1; margin: 0 0 .15rem; font-size: .8rem; color: var(--muted); font-weight: 680; }
-    .preset { padding: .45rem .36rem; border: 1px solid #c9d6e8; background: #f9fbff; border-radius: .4rem; font-size: .81rem; font-weight: 650; color: #24456e; }
-    .preset:hover { background: var(--blue-soft); border-color: #9fb6de; }
     .result-head { display: flex; align-items: start; justify-content: space-between; gap: .65rem; flex-wrap: wrap; padding: 1.3rem 1.35rem 1rem; }
     #query-label { margin: .38rem 0 0; font: .82rem/1.5 var(--mono); color: var(--muted); overflow-wrap: anywhere; }
     .rcode { border-radius: 1rem; padding: .3rem .63rem; font: 700 .74rem var(--mono); background: #e9eff7; color: #435975; }
@@ -100,7 +94,7 @@
   <header class="topbar">
     <div class="bar-inner">
       <div class="brand"><span class="brand-mark" aria-hidden="true">⌘</span> Campus DNS Lab</div>
-      <span class="zone">campus.test · library.test</span>
+      <span class="zone">campus.test</span>
     </div>
   </header>
   <main>
@@ -112,69 +106,21 @@
         <form id="lookup">
           <div class="field">
             <label for="domain">Domain name</label>
-            <select id="domain" name="name">
-              <optgroup label="campus.test">
-                <option>campus.test</option>
-                <option selected>portal.campus.test</option>
-                <option>www.campus.test</option>
-                <option>mail.campus.test</option>
-                <option>ns1.campus.test</option>
-                <option>_sip._tcp.campus.test</option>
-              </optgroup>
-              <optgroup label="library.test">
-                <option>library.test</option>
-                <option>catalog.library.test</option>
-                <option>www.library.test</option>
-              </optgroup>
-              <option value="custom">Enter a custom domain</option>
+            <input id="domain" name="name" value="campus.test" readonly>
+          </div>
+          <div class="field">
+            <label for="record-type">Record type</label>
+            <select id="record-type" name="type">
+              <option>A</option>
+              <option>AAAA</option>
+              <option>CNAME</option>
+              <option>MX</option>
             </select>
+            <p id="alias-hint" hidden>CNAME looks up www.campus.test.</p>
           </div>
-          <div class="field" id="custom-domain-field" hidden>
-            <label for="custom-domain">Custom domain</label>
-            <input id="custom-domain" maxlength="254" spellcheck="false" autocomplete="off" placeholder="example.campus.test">
-          </div>
-          <div class="two-fields">
-            <div class="field">
-              <label for="record-type">Record type</label>
-              <select id="record-type" name="type">
-                <optgroup label="Lab records">
-                  <option>A</option><option>AAAA</option><option>CNAME</option><option>MX</option>
-                  <option>NS</option><option>SOA</option><option>TXT</option><option>SRV</option><option>CAA</option>
-                </optgroup>
-                <optgroup label="DNSSEC records">
-                  <option>DNSKEY</option><option>RRSIG</option><option>NSEC</option><option>NSEC3</option>
-                  <option>NSEC3PARAM</option><option>DS</option><option>CDS</option><option>CDNSKEY</option>
-                </optgroup>
-                <optgroup label="More record types">
-                  <option>CERT</option><option>CSYNC</option><option>DHCID</option><option>DNAME</option><option>HINFO</option>
-                  <option>HTTPS</option><option>IPSECKEY</option><option>LOC</option><option>NAPTR</option><option>OPENPGPKEY</option>
-                  <option>RP</option><option>SMIMEA</option><option>SSHFP</option><option>SVCB</option><option>TLSA</option>
-                  <option>URI</option><option>ZONEMD</option><option value="custom">Custom TYPE number</option>
-                </optgroup>
-              </select>
-            </div>
-            <div class="field">
-              <label for="transport">Transport</label>
-              <select id="transport" aria-describedby="transport-help"><option>DNS over HTTP</option></select>
-            </div>
-          </div>
-          <div class="field" id="custom-type-field" hidden>
-            <label for="custom-type">DNS TYPE number</label>
-            <input id="custom-type" type="number" min="1" max="65534" step="1" placeholder="257 for CAA">
-          </div>
-          <p class="transport-help" id="transport-help">Browser lookups use DNS over HTTP. In Terminal, dig uses UDP or TCP on port 53.</p>
           <label class="check"><input type="checkbox" id="dnssec"> Request DNSSEC records</label>
-          <label class="check"><input type="checkbox" id="auto-refresh"> Auto-refresh every 5 seconds</label>
           <button class="submit" id="submit-lookup" type="submit">Run lookup</button>
         </form>
-        <div class="presets" aria-label="Example queries">
-          <p>Quick lookups</p>
-          <button type="button" class="preset" data-domain="portal.campus.test" data-type="A">Portal IPv4</button>
-          <button type="button" class="preset" data-domain="portal.campus.test" data-type="AAAA">Portal IPv6</button>
-          <button type="button" class="preset" data-domain="www.campus.test" data-type="CNAME">Web alias</button>
-          <button type="button" class="preset" data-domain="campus.test" data-type="MX">Mail server</button>
-          <button type="button" class="preset" data-domain="catalog.library.test" data-type="A">Library IPv4</button>
-        </div>
       </section>
       <section class="panel" id="result-panel" aria-labelledby="results-title">
         <header class="result-head">
@@ -216,9 +162,9 @@
   <script>
     const $ = (id) => document.getElementById(id);
     const form = $('lookup');
-    const domain = $('domain');
-    const presets = [...document.querySelectorAll('.preset')];
-    const controls = [...form.elements, ...presets];
+    const recordType = $('record-type');
+    const controls = [...form.elements];
+    const submit = $('submit-lookup');
     const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)');
     const rcode = $('rcode');
     const message = $('message');
@@ -228,8 +174,6 @@
     const rawOutput = $('raw-output');
     const copy = $('copy');
     const validation = $('validation');
-    let lastQuery;
-    let currentRequest;
 
     function showMessage(text) {
       message.hidden = !text;
@@ -240,7 +184,7 @@
       rcode.className = `rcode ${result.status === 'NOERROR' ? 'ok' : 'error'}`;
       rcode.textContent = result.status;
       rcode.hidden = false;
-      $('query-label').textContent = `${result.domain} · ${result.type} · DNS over HTTP · Port ${location.port || (location.protocol === "https:" ? 443 : 80)}`;
+      $('query-label').textContent = `${result.domain} · ${result.type}`;
       $('server').textContent = result.server;
       $('time').textContent = result.query_ms === null ? '—' : `${result.query_ms} ms`;
       $('count').textContent = result.answers.length;
@@ -258,7 +202,7 @@
       const messages = {
         NOERROR: rows.length ? `${rows.length} DNS answer${rows.length === 1 ? '' : 's'} returned.` : 'No records of this type were returned for the domain.',
         NXDOMAIN: 'BIND reports that this domain does not exist.',
-        REFUSED: 'BIND refused this query. Try a domain from the lab dropdown.',
+        REFUSED: 'BIND refused this query. Check that the campus.test zone is loaded.',
       };
       showMessage(result.truncated
         ? 'BIND marked the DNS response as truncated.'
@@ -273,100 +217,58 @@
       }
     }
 
-    async function lookup(filters, manual) {
-      if (!manual && currentRequest) return;
-      currentRequest?.abort();
-      const request = new AbortController();
-      currentRequest = request;
-      let animation = Promise.resolve();
-      if (manual) {
-        controls.forEach(control => control.disabled = true);
-        $('submit-lookup').textContent = 'Looking up…';
-        $('query-label').textContent = `${filters.get('name')} · ${filters.get('type')} · DNS over HTTP`;
-        for (const id of ['server', 'time', 'count']) $(id).textContent = '—';
-        rcode.hidden = true;
-        raw.hidden = true;
-        raw.open = false;
-        validation.hidden = true;
-        validation.open = true;
-        resultBody.classList.remove('arrived');
-        resultBody.hidden = true;
-        $('loader').hidden = false;
-        const narrow = matchMedia('(max-width: 720px)').matches;
-        if (narrow && $('result-panel').getBoundingClientRect().top > window.innerHeight * .55) {
-          $('result-panel').scrollIntoView({ block: 'start', behavior: 'instant' });
-        }
-        if (!reduceMotion.matches) animation = new Promise(resolve => setTimeout(resolve, 420));
+    async function lookup(filters) {
+      controls.forEach(control => control.disabled = true);
+      submit.textContent = 'Looking up…';
+      $('query-label').textContent = `${filters.get('name')} · ${filters.get('type')}`;
+      for (const id of ['server', 'time', 'count']) $(id).textContent = '—';
+      rcode.hidden = true;
+      raw.hidden = true;
+      raw.open = false;
+      validation.hidden = true;
+      validation.open = true;
+      resultBody.classList.remove('arrived');
+      resultBody.hidden = true;
+      $('loader').hidden = false;
+      const narrow = matchMedia('(max-width: 720px)').matches;
+      if (narrow && $('result-panel').getBoundingClientRect().top > window.innerHeight * .55) {
+        $('result-panel').scrollIntoView({ block: 'start', behavior: 'instant' });
       }
+      const animation = reduceMotion.matches ? Promise.resolve() : new Promise(resolve => setTimeout(resolve, 420));
+
       try {
-        const data = await lookupBind(filters, request.signal);
+        const data = await lookupBind(filters);
         await animation;
-        if (request.signal.aborted) return;
         copy.textContent = 'Copy output';
         renderResult(data);
       } catch (error) {
         await animation;
-        if (request.signal.aborted) return;
         rcode.className = 'rcode error';
         rcode.textContent = 'LOOKUP ERROR';
         rcode.hidden = false;
-        for (const id of ['server', 'time', 'count']) $(id).textContent = '—';
         for (const id of ['table-wrap', 'raw', 'validation']) $(id).hidden = true;
         showMessage(error.message || 'The lookup failed. Please try again.');
       } finally {
-        if (currentRequest === request) {
-          currentRequest = undefined;
-          if (manual) {
-            $('loader').hidden = true;
-            resultBody.hidden = false;
-            resultBody.classList.add('arrived');
-            controls.forEach(control => control.disabled = false);
-            $('submit-lookup').textContent = 'Run lookup';
-          }
-        }
+        $('loader').hidden = true;
+        resultBody.hidden = false;
+        resultBody.classList.add('arrived');
+        controls.forEach(control => control.disabled = false);
+        submit.textContent = 'Run lookup';
       }
     }
 
     form.addEventListener('submit', (event) => {
       event.preventDefault();
-      lastQuery = new URLSearchParams(new FormData(form));
-      if (lastQuery.get('name') === 'custom') lastQuery.set('name', $('custom-domain').value);
-      if (lastQuery.get('type') === 'custom') lastQuery.set('type', `TYPE${$('custom-type').value}`);
-      if ($('dnssec').checked) lastQuery.set('dnssec', 'yes');
-      lookup(lastQuery, true);
+      if (submit.disabled) return;
+      const filters = new URLSearchParams(new FormData(form));
+      if (recordType.value === 'CNAME') filters.set('name', 'www.campus.test');
+      if ($('dnssec').checked) filters.set('dnssec', 'yes');
+      lookup(filters);
     });
 
-    function showCustomType() {
-      const custom = $('record-type').value === 'custom';
-      $('custom-type-field').hidden = !custom;
-      $('custom-type').required = custom;
-    }
-    $('record-type').addEventListener('change', showCustomType);
-
-    function showCustomDomain() {
-      const custom = domain.value === 'custom';
-      $('custom-domain-field').hidden = !custom;
-      $('custom-domain').required = custom;
-    }
-
-    domain.addEventListener('change', () => {
-      showCustomDomain();
-      if (domain.value === 'custom') $('custom-domain').focus();
+    recordType.addEventListener('change', () => {
+      $('alias-hint').hidden = recordType.value !== 'CNAME';
     });
-
-    window.setInterval(() => {
-      if ($('auto-refresh').checked && lastQuery && !document.hidden) lookup(lastQuery, false);
-    }, 5000);
-
-    for (const button of presets) {
-      button.addEventListener('click', () => {
-        domain.value = button.dataset.domain;
-        $('record-type').value = button.dataset.type;
-        showCustomDomain();
-        showCustomType();
-        form.requestSubmit();
-      });
-    }
 
     copy.addEventListener('click', async () => {
       try {

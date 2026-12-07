@@ -8,6 +8,8 @@ Ubuntu-তে BIND 9 দিয়ে authoritative DNS server ও DNSSEC সে�
 - [Nginx config-এর লাইন ধরে ব্যাখ্যা](config/nginx/README.md)
 - [Dashboard-এর HTML ও JavaScript-এর কোন অংশ কী করে](frontend/README.md)
 
+Ubuntu-র বিদ্যমান BIND config-এ শুধু প্রয়োজনীয় লাইন edit করো। প্রজেক্টের জোন, settings ও Nginx site আলাদা ফাইল হিসেবে কপি হয়।
+
 একই Ubuntu মেশিনে BIND UDP ও TCP port `53`-এ চলে। সেটআপ শেষে Nginx dashboard [127.0.0.1:8080](http://127.0.0.1:8080/)-এ খুলবে। সম্পূর্ণ গাইডে Ubuntu-তে নেওয়া স্ক্রিনশট, পাঁচ সদস্যের ডেমো এবং LAN বা VPS-এর ধাপ আছে।
 
 ## একটি lookup কীভাবে কাজ করে

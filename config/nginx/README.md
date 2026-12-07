@@ -13,7 +13,7 @@ Repo-র [campus-dns-dashboard.conf](campus-dns-dashboard.conf) Ubuntu-তে `/
 | [১৩–১৫](campus-dns-dashboard.conf#L13-L15) | `location = /dns.js` | Browser-কে DNS message তৈরি ও পড়ার JavaScript দেয়। |
 | [১৮–১৯](campus-dns-dashboard.conf#L18-L19) | `location = /dns-query`, `limit_except POST` | এই path দিয়ে browser-এর binary DNS message গ্রহণ করে। এখানে `POST` method চালু। |
 | [২০](campus-dns-dashboard.conf#L20) | `client_max_body_size 4k` | DNS query request body সর্বোচ্চ ৪ KiB রাখে। |
-| [২১](campus-dns-dashboard.conf#L21) | `grpc_pass grpc://127.0.0.1:8053` | Nginx-এর HTTP/2 upstream ব্যবহার করে binary DNS message BIND listener-এ পাঠায়। BIND-এর [options ফাইলে](../bind/named.conf.options#L4) এই port চালু আছে। |
+| [২১](campus-dns-dashboard.conf#L21) | `grpc_pass grpc://127.0.0.1:8053` | Nginx-এর HTTP/2 upstream ব্যবহার করে binary DNS message BIND listener-এ পাঠায়। BIND-এর [options ফাইলে](../bind/campus-dns.options.conf#L2) এই port চালু আছে। |
 | [২২](campus-dns-dashboard.conf#L22) | `grpc_read_timeout 5s` | BIND থেকে পরপর দুইটি read-এর মধ্যে সর্বোচ্চ ৫ সেকেন্ড অপেক্ষা করে। |
 | [২৫–২৮](campus-dns-dashboard.conf#L25-L28) | শেষ `location /` ও `return 404` | অন্য path-এ `404` দেয় ও site block শেষ করে। |
 

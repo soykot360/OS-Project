@@ -1,27 +1,29 @@
 # BIND ফাইলগুলোর লাইন ধরে ব্যাখ্যা
 
-এই গাইডে Campus DNS Lab-এর config ও zone file ব্যাখ্যা করা হয়েছে। Forward zone দুটি `campus.test` ও `library.test`। Reverse zone `2.0.192.in-addr.arpa`। `named.conf.options` সার্ভার কীভাবে চলবে তা ঠিক করে, `named.conf.local` জোন ও DNSSEC সেট করে, আর `db.campus.test` জোনের রেকর্ড রাখে। লাইন নম্বরগুলো repo-তে থাকা মূল ফাইলের।
+Forward zone দুটি `campus.test` ও `library.test`। Reverse zone `2.0.192.in-addr.arpa`। Ubuntu-র প্যাকেজের কনফিগে অল্প কয়েকটি লাইন বদলে দুইটি নতুন config file সংযুক্ত করা হয়। কী কপি হবে আর কী edit হবে, তা [সেটআপ গাইডে](../../setup/README.md#bind-config) আছে।
 
-## `named.conf.options` — সার্ভারের সাধারণ সেটিংস
+## Ubuntu-তে আগে থেকেই থাকা ফাইল
 
-Ubuntu-তে ফাইলটি `/etc/bind/named.conf.options`-এ বসে। এটি BIND কোন ঠিকানায় শুনবে, কার query নেবে এবং recursive lookup করবে কি না তা নির্ধারণ করে। [BIND 9 Configuration Reference](https://bind9.readthedocs.io/en/v9.18.41/reference.html)
+| ফাইল | কোন অংশে কী বদলাবে |
+|---|---|
+| `/etc/bind/named.conf.options` | `options`-এর ভেতরে `dnssec-validation no;`, `listen-on-v6 { none; };` এবং `include "/etc/bind/campus-dns.options.conf";`। লোকাল trust anchor দিয়ে `delv` signature যাচাই করে। BIND-এর IPv4 listener দিয়েও `AAAA` রেকর্ড পাওয়া যায়। |
+| `/etc/bind/named.conf.local` | ফাইলের শেষে `include "/etc/bind/campus-dns.zones.conf";`। এখান থেকে প্রজেক্টের জোন definitions পড়ে। |
+
+## `campus-dns.options.conf` — নতুন ল্যাব settings
+
+নতুন ফাইলটি `/etc/bind/campus-dns.options.conf`-এ কপি হয়। নিচের line number এই প্রজেক্টের নতুন ফাইলের। [BIND 9 Configuration Reference](https://bind9.readthedocs.io/en/v9.18.41/reference.html)
 
 | লাইন | ফাইলে যা আছে | কী কাজ করে |
 |---|---|---|
-| ১ | `options {` | পুরো BIND সার্ভারে প্রযোজ্য সেটিংসের ব্লক শুরু করে। |
-| ২ | `directory "/var/cache/bind";` | BIND-এর working directory সেট করে। Relative path ব্যবহার করলে BIND এই ডিরেক্টরি থেকে সেটি খোঁজে। |
-| ৩ | `listen-on { 127.0.0.1; };` | BIND কেবল IPv4 loopback `127.0.0.1`-এ query শোনে। আলাদা port দেওয়া হয়নি বলে সাধারণ DNS port `53` ব্যবহার হয়। |
-| ৪ | `listen-on port 8053 tls none http default { 127.0.0.1; };` | Loopback port `8053`-এ BIND-এর DNS-over-HTTP listener চালায়। Nginx dashboard এই listener-এ wire message পাঠায়। |
-| ৫ | `listen-on-v6 { none; };` | IPv6 ঠিকানায় DNS query শোনা বন্ধ করে। IPv4 দিয়ে করা query-তে `AAAA` রেকর্ড পাওয়া যায়। |
-| ৬ | `allow-query { 127.0.0.1; };` | `127.0.0.1` থেকে আসা DNS query অনুমোদন করে। ৩ নম্বর লাইন কোথায় শুনবে তা বলে। এই লাইন বলে কার query গ্রহণ করবে। |
-| ৭ | `allow-transfer { none; };` | অন্য DNS সার্ভারে পুরো জোন বা জোনের পরিবর্তন কপি করার zone transfer বন্ধ করে। |
-| ৮ | `recursion no;` | Client-এর হয়ে অন্য সার্ভার ঘুরে DNS উত্তর খোঁজার কাজ বন্ধ করে। এই ল্যাবে BIND `campus.test` জোনের authoritative উত্তর দেয়। |
-| ৯ | `dnssec-validation no;` | BIND-এর resolver-এ DNSSEC validation বন্ধ রাখে। জোন signing চলে `named.conf.local`-এর policy দিয়ে, আর ডেমোতে signature যাচাই করে `delv`। |
-| ১০ | `};` | `options` ব্লক শেষ করে। |
+| [১](campus-dns.options.conf#L1) | `listen-on { 127.0.0.1; };` | সাধারণ DNS query IPv4 loopback port `53`-এ শোনে। |
+| [২](campus-dns.options.conf#L2) | `listen-on port 8053 tls none http default { 127.0.0.1; };` | Nginx dashboard-এর জন্য BIND-এর loopback DNS-over-HTTP listener চালায়। |
+| [৩](campus-dns.options.conf#L3) | `allow-query { 127.0.0.1; };` | লোকাল ঠিকানা থেকে আসা DNS query অনুমোদন করে। |
+| [৪](campus-dns.options.conf#L4) | `allow-transfer { none; };` | অন্য DNS সার্ভারে জোনের পুরো কপি বা জোনের পরিবর্তন পাঠানো বন্ধ করে। |
+| [৫](campus-dns.options.conf#L5) | `recursion no;` | BIND configured জোনগুলোর authoritative উত্তর দেয়। Client-এর হয়ে অন্য server ঘুরে lookup করে না। |
 
-## `named.conf.local` — forward ও reverse জোন এবং DNSSEC
+## `campus-dns.zones.conf` — নতুন জোন definitions ও DNSSEC
 
-Ubuntu-তে ফাইলটি `/etc/bind/named.conf.local`-এ বসে। এটি BIND-কে বলে জোনের মূল রেকর্ড ও signing key কোথায় থাকবে এবং কীভাবে জোন সাইন হবে। [BIND 9 DNSSEC Guide](https://bind9.readthedocs.io/en/v9.18.41/dnssec-guide.html)
+নতুন ফাইলটি `/etc/bind/campus-dns.zones.conf`-এ কপি হয়। BIND এখান থেকে zone file, signing key directory ও DNSSEC policy পড়ে। [BIND 9 DNSSEC Guide](https://bind9.readthedocs.io/en/v9.18.41/dnssec-guide.html)
 
 | লাইন | ফাইলে যা আছে | কী কাজ করে |
 |---|---|---|
@@ -116,11 +118,11 @@ Repo-র ফাইলগুলো লোকাল ডিফল্ট রাখ�
 
 | ফাইল ও লাইন | লোকাল ডিফল্ট | নেটওয়ার্ক মোডে | উদাহরণ |
 |---|---|---|---|
-| `named.conf.options` লাইন ৩ | `listen-on { 127.0.0.1; };` | `listen-on { 127.0.0.1; LISTEN_IP; };` | `listen-on { 127.0.0.1; 192.168.1.50; };` |
-| `named.conf.options` লাইন ৬ | `allow-query { 127.0.0.1; };` | `allow-query { 127.0.0.1; CLIENT_IP; };` | `allow-query { 127.0.0.1; 192.168.1.60; };` |
+| `campus-dns.options.conf` লাইন ১ | `listen-on { 127.0.0.1; };` | `listen-on { 127.0.0.1; LISTEN_IP; };` | `listen-on { 127.0.0.1; 192.168.1.50; };` |
+| `campus-dns.options.conf` লাইন ৩ | `allow-query { 127.0.0.1; };` | `allow-query { 127.0.0.1; CLIENT_IP; };` | `allow-query { 127.0.0.1; 192.168.1.60; };` |
 | `db.campus.test` লাইন ৪ | `1 ; serial: increase after edits` | আগের serial-এর চেয়ে এক বেশি | `2 ; serial: increase after edits` |
 | `db.campus.test` লাইন ১২ | `ns1 IN A 127.0.0.1` | `ns1 IN A SERVER_IP` | `ns1 IN A 192.168.1.50` |
 
-`LISTEN_IP` হলো সার্ভারের নিজের interface-এর ঠিকানা, যেখানে BIND শোনে। `SERVER_IP` হলো client যে ঠিকানায় query পাঠায়। LAN ও VPN-এ দুটো একই। কিছু cloud VPS-এ public IP মেশিনের ভেতরে দেখা যায় না, তখন `LISTEN_IP` হয় private ঠিকানা আর `SERVER_IP` হয় public ঠিকানা। `CLIENT_IP` একটি IP বা `192.168.1.0/24`-এর মতো subnet হতে পারে। চালু সার্ভারে `named.conf.options` বদলের পরে `sudo named-checkconf -z` ও `sudo rndc reconfig` দাও। `db.campus.test` বদলের পরে serial বাড়িয়ে `sudo named-checkconf -z` ও `sudo rndc reload campus.test` দাও।
+`LISTEN_IP` হলো সার্ভারের নিজের interface-এর ঠিকানা, যেখানে BIND শোনে। `SERVER_IP` হলো client যে ঠিকানায় query পাঠায়। LAN ও VPN-এ দুটো একই। কিছু cloud VPS-এ public IP মেশিনের ভেতরে দেখা যায় না, তখন `LISTEN_IP` হয় private ঠিকানা আর `SERVER_IP` হয় public ঠিকানা। `CLIENT_IP` একটি IP বা `192.168.1.0/24`-এর মতো subnet হতে পারে। চালু সার্ভারে `campus-dns.options.conf` বদলের পরে `sudo named-checkconf -z` ও `sudo rndc reconfig` দাও। `db.campus.test` বদলের পরে serial বাড়িয়ে `sudo named-checkconf -z` ও `sudo rndc reload campus.test` দাও।
 
 `listen-on` ও `allow-query` দুটোতেই `127.0.0.1` থাকে, তাই সার্ভারের লোকাল ডেমোও চলতে থাকে। `recursion no;` ও `allow-transfer { none; };` বদলায় না, তাই নেটওয়ার্ক থেকেও অন্য ডোমেইনের query-তে `REFUSED` এবং zone transfer-এ `Transfer failed.` আসে। `allow-query`-র বাইরের client-এর query BIND `REFUSED` করে, আর firewall আগেই সেই packet আটকে দেয়। `portal`, `www`, `MX` ও `mail`-এর রেকর্ড উদাহরণ হিসেবে যেমন আছে তেমনই থাকে।

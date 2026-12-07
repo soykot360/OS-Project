@@ -50,6 +50,6 @@
 | Dropdown-এ আগে থেকেই থাকা একটি DNS নাম দেখানো | [index.html-এর domain list](index.html#L114-L135) | নতুন `option` বসাও। আগে **Enter a custom domain or IP** দিয়ে সেই নাম query করে দেখতে পারো। |
 | নতুন host বা IP যোগ করা | [BIND zone file](../config/bind/README.md) | সংশ্লিষ্ট চালু zone file পরিবর্তন করে SOA serial বাড়াও, `named-checkconf -z` ও `rndc reload` চালাও। Browser-এ নতুন lookup করো। |
 | কোনো record value-এর দেখানোর format বদলানো | [dns.js-এর valueFor](dns.js#L84) | ধাপ ৭ অনুযায়ী JavaScript কপি করে একই type-এর query চালাও। |
-| Dashboard port বা BIND-এর upstream ঠিকানা বদলানো | [Nginx config](../config/nginx/README.md) এবং প্রয়োজনে [BIND options](../config/bind/named.conf.options) | দুই পাশের upstream port মিলিয়ে `sudo nginx -t` এবং ধাপ ৮-এর checks চালাও। |
+| Dashboard port বা BIND-এর upstream ঠিকানা বদলানো | [Nginx config](../config/nginx/README.md) এবং প্রয়োজনে [BIND options](../config/bind/campus-dns.options.conf) | দুই পাশের upstream port মিলিয়ে `sudo nginx -t` এবং ধাপ ৮-এর checks চালাও। |
 
 Browser-এ `RRSIG received` মানে BIND signature ফেরত দিয়েছে। Signature trust anchor দিয়ে যাচাই করতে [সেটআপ গাইডের DNSSEC ধাপ](../setup/README.md#dnssec) অনুযায়ী `delv` চালাও।

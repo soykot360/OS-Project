@@ -10,7 +10,7 @@
 
 ## শুরু করার আগে
 
-Ubuntu-র নাম, সংস্করণ ও systemd চেক করো। স্ক্রিনশটগুলো `ubuntu-24.04-lts` নামের Ubuntu VM-এ নেওয়া। পুরোনো ছবিতে `bind/` path ও এক জোনের ফল দেখা যায়। নিচের বর্তমান কমান্ডগুলো `config/bind/` থেকে তিনটি জোন বসায়।
+Ubuntu-র নাম, সংস্করণ ও systemd চেক করো। স্ক্রিনশটগুলো `ubuntu-24.04-lts` নামের Ubuntu VM-এ নেওয়া। পুরোনো ছবিগুলোতে আগের file path ও full config copy দেখা যায়। বর্তমান ধাপে Ubuntu-র বিদ্যমান config-এ নির্দিষ্ট লাইন edit করো এবং প্রজেক্টের ফাইল আলাদাভাবে তৈরি করো।
 
 ```bash
 hostnamectl --static
@@ -56,33 +56,67 @@ cd OS-Project
 ls config/bind
 ```
 
-`ls config/bind`-এ `named.conf.options`, `named.conf.local`, `db.campus.test`, `db.library.test` ও `db.192.0.2` দেখাবে। পুরোনো লোকাল স্ক্রিনশটে শুরুর তিনটি ফাইল দেখা যায়। পরের ধাপের কমান্ডগুলো এই `OS-Project` ফোল্ডার থেকেই চালাও।
+`ls config/bind`-এ `campus-dns.options.conf`, `campus-dns.zones.conf`, `db.campus.test`, `db.library.test` ও `db.192.0.2` দেখাবে। পুরোনো লোকাল স্ক্রিনশটে শুরুর তিনটি ফাইল দেখা যায়। পরের ধাপের কমান্ডগুলো এই `OS-Project` ফোল্ডার থেকেই চালাও।
 
 ![GitHub clone, OS-Project ফোল্ডারে প্রবেশ এবং তিনটি BIND ফাইলের তালিকা](../docs/images/04-clone.png)
 
-## ৩. ক্লোন করা ফাইলগুলো BIND-এর জায়গায় বসাও
+<a name="bind-config"></a>
 
-| ক্লোন করা ফোল্ডারের ফাইল | Ubuntu-তে যেখানে বসবে | কাজ |
+## ৩. নতুন BIND ফাইল তৈরি করো ও Ubuntu-র config-এ লাইন যোগ করো
+
+প্রথমবার ল্যাব বসালে নিচের ধাপগুলো করো। পুরোনো Campus DNS Lab আপডেট করতে [আপডেটের ধাপ](#update-existing) দেখো।
+
+### ক. নতুন প্রজেক্ট ফাইলগুলো কপি করো
+
+| Repo-র ফাইল | Ubuntu-তে নতুন ফাইল | কাজ |
 |---|---|---|
-| `config/bind/named.conf.options` | `/etc/bind/named.conf.options` | BIND-কে `127.0.0.1`-এ শুনতে বলে |
-| `config/bind/named.conf.local` | `/etc/bind/named.conf.local` | দুইটি forward zone, reverse zone ও DNSSEC সেট করে |
-| `config/bind/db.campus.test` | `/var/lib/bind/campus-dns/db.campus.test` | জোনের DNS রেকর্ড রাখে |
-| `config/bind/db.library.test` | `/var/lib/bind/campus-dns/db.library.test` | `library.test`-এর forward lookup |
-| `config/bind/db.192.0.2` | `/var/lib/bind/campus-dns/db.192.0.2` | নমুনা IPv4 ঠিকানার reverse lookup |
-
-নতুন Ubuntu ল্যাব মেশিনে প্রথমবার একে একে চালাও। `install -b` আগের ফাইল থাকলে `~` ব্যাকআপ রাখে।
+| `config/bind/campus-dns.options.conf` | `/etc/bind/campus-dns.options.conf` | শুধু এই ল্যাবের listener, query permission ও recursion setting |
+| `config/bind/campus-dns.zones.conf` | `/etc/bind/campus-dns.zones.conf` | দুইটি forward zone, reverse zone ও DNSSEC signing |
+| `config/bind/db.campus.test` | `/var/lib/bind/campus-dns/db.campus.test` | Campus DNS records |
+| `config/bind/db.library.test` | `/var/lib/bind/campus-dns/db.library.test` | Library DNS records |
+| `config/bind/db.192.0.2` | `/var/lib/bind/campus-dns/db.192.0.2` | IPv4 reverse lookup |
 
 ```bash
-sudo install -b -m 644 config/bind/named.conf.options /etc/bind/named.conf.options
-sudo install -b -m 644 config/bind/named.conf.local /etc/bind/named.conf.local
+sudo install -m 644 config/bind/campus-dns.options.conf config/bind/campus-dns.zones.conf /etc/bind/
 sudo install -d -o bind -g bind /var/lib/bind/campus-dns
-sudo install -b -m 644 config/bind/db.campus.test /var/lib/bind/campus-dns/db.campus.test
-sudo install -b -m 644 config/bind/db.library.test /var/lib/bind/campus-dns/db.library.test
-sudo install -b -m 644 config/bind/db.192.0.2 /var/lib/bind/campus-dns/db.192.0.2
-ls -l /etc/bind/named.conf.options /etc/bind/named.conf.local /var/lib/bind/campus-dns/
+sudo install -m 644 config/bind/db.campus.test config/bind/db.library.test config/bind/db.192.0.2 /var/lib/bind/campus-dns/
 ```
 
-![তিনটি config ও zone file সঠিক গন্তব্যে কপি করার কমান্ড ও ফল](../docs/images/05-copy-config.png)
+### খ. বিদ্যমান `/etc/bind/named.conf.options`-এ নির্দিষ্ট লাইন বদলাও
+
+Ubuntu এই ফাইলটি প্যাকেজ ইনস্টলের সময় তৈরি করে। আগে ব্যাকআপ রাখো, তারপর nano দিয়ে খোলো।
+
+```bash
+sudo cp --backup=numbered /etc/bind/named.conf.options /etc/bind/named.conf.options.before-campus-dns
+sudo nano /etc/bind/named.conf.options
+```
+
+বিদ্যমান `options { ... };` ব্লকের ভেতরে নিচের দুইটি directive খুঁজে মান বদলাও। একই directive একবার রাখো। তারপর ওই ব্লকের ভেতরেই শেষের `};`-এর আগে `include` লাইন যোগ করো। `directory` এবং Ubuntu-র অন্য settings ও comments রেখে দাও।
+
+```conf
+    dnssec-validation no;
+    listen-on-v6 { none; };
+    include "/etc/bind/campus-dns.options.conf";
+```
+
+Ubuntu 24.04-এর নতুন কপিতে `dnssec-validation auto;` এবং `listen-on-v6 { any; };` থাকে। কোনো directive আগে থেকেই অন্য মানে থাকলে সেটির মান বদলাও। IPv4 `listen-on`, `allow-query`, `allow-transfer` ও `recursion` এই নতুন include ফাইলেই আছে। আগের কাস্টম config-এ একই directive থাকলে তার দরকারি মান include ফাইলে মিলিয়ে নিয়ে মূল ব্লকে সেই directive-এর পুরোনো declaration সরাও। Nano-তে `Ctrl+O`, `Enter`, তারপর `Ctrl+X` দিয়ে সেভ করো।
+
+### গ. বিদ্যমান `/etc/bind/named.conf.local`-এ এক লাইন যোগ করো
+
+```bash
+sudo cp --backup=numbered /etc/bind/named.conf.local /etc/bind/named.conf.local.before-campus-dns
+sudo nano /etc/bind/named.conf.local
+```
+
+ফাইলের শেষে, অন্য কোনও `zone { ... };` ব্লকের বাইরে, এই একটি লাইন যোগ করো। একই include একবার রাখো।
+
+```conf
+include "/etc/bind/campus-dns.zones.conf";
+```
+
+`Ctrl+O`, `Enter`, `Ctrl+X` দিয়ে সেভ করো। এরপর ধাপ ৪-এ কনফিগ যাচাই করো।
+
+![আগের Ubuntu ডেমোতে config ও zone file বসানোর স্ক্রিনশট](../docs/images/05-copy-config.png)
 
 ## ৪. কনফিগ চেক করে BIND চালু করো
 
@@ -182,6 +216,8 @@ delv @127.0.0.1 -a campus-trust.conf +root=2.0.192.in-addr.arpa. 30.2.0.192.in-a
 | `config/nginx/campus-dns-dashboard.conf` | `/etc/nginx/sites-available/campus-dns-dashboard` |
 
 HTML ও JavaScript-এর অংশগুলো [dashboard code guide](../frontend/README.md)-এ আছে। Config-এর প্রতিটি directive [Nginx guide](../config/nginx/README.md)-এ ব্যাখ্যা করা হয়েছে।
+
+এই ধাপে প্রজেক্টের দুইটি dashboard file ও একটি নতুন site config তৈরি হবে। Ubuntu-র `/etc/nginx/nginx.conf` এবং package-এর default site config একই থাকবে।
 
 Ubuntu 24.04-এর Nginx `grpc_pass` দিয়ে BIND-এর HTTP/2 listener-এ DNS wire message relay করে। Browser `/dns-query`-তে query পাঠায় এবং BIND-এর response দেখায়। `8053` শুধু loopback-এ থাকে। [BIND listener configuration](https://bind9.readthedocs.io/en/v9.18.41/reference.html)
 
@@ -417,17 +453,17 @@ VPS-এ cloud firewall থাকলে BIND চালুর আগে নিচ�
 |---|---|---|
 | Cloud firewall | Provider-এর control panel | Public বা provider-private endpoint-এ UDP ও TCP 53-এর source হিসেবে অনুমোদিত client IP `/32` বা নির্দিষ্ট private CIDR দাও। SSH-এর বিদ্যমান অনুমতি সংরক্ষণ করো। |
 | Host firewall | VPS-এ UFW বা বিদ্যমান firewall | অনুমোদিত source থেকে `LISTEN_IP`-এর UDP ও TCP 53 allow করো। |
-| BIND | `/etc/bind/named.conf.options` | পরের ধাপে একই `CLIENT_IP` বা subnet `allow-query`-তে দাও। |
+| BIND | `/etc/bind/campus-dns.options.conf` | পরের ধাপে একই `CLIENT_IP` বা subnet `allow-query`-তে দাও। |
 
 VPN-এর ভেতর দিয়ে DNS query গেলে public interface-এ port 53-এর inbound rule দেওয়ার দরকার নেই। VPN-এর সংযোগের জন্য provider ও VPN-এর নিয়ম অনুসরণ করো।
 
 ### গ. BIND-এর লাইন বদলাও (Server)
 
 ```bash
-sudo nano /etc/bind/named.conf.options
+sudo nano /etc/bind/campus-dns.options.conf
 ```
 
-৩ নম্বর `listen-on` আর ৫ নম্বর `allow-query` লাইন বদলাও। `127.0.0.1` রেখে দাও, যাতে সার্ভারের লোকাল ডেমো চলতে থাকে। অন্য কোনো লাইন বদলাবে না। `recursion no;` ও `allow-transfer { none; };` যেমন আছে তেমনই থাকবে।
+`listen-on` (port 53) আর `allow-query` লাইন বদলাও। Port `8053`-এর listener loopback-এই রাখো। আগের সেটআপে ওই directives মূল `/etc/bind/named.conf.options`-এ থাকলে সেখানেই edit করো। `127.0.0.1` রেখে দাও, যাতে সার্ভারের লোকাল ডেমো চলতে থাকে। অন্য কোনো লাইন বদলাবে না। `recursion no;` ও `allow-transfer { none; };` যেমন আছে তেমনই থাকবে।
 
 ```conf
     listen-on { 127.0.0.1; LISTEN_IP; };
@@ -583,7 +619,7 @@ Ubuntu 24.04 ও BIND 9.18 দিয়ে আলাদা নেটওয়া
 
 ### আবার শুধু লোকাল মোডে ফেরা (Server)
 
-`/etc/bind/named.conf.options`-এর দুটো লাইন আবার `listen-on { 127.0.0.1; };` ও `allow-query { 127.0.0.1; };` করো। তারপর `sudo named-checkconf -z` ও `sudo rndc reconfig` চালাও। Zone file-এ `ns1`-কে `127.0.0.1` করে serial এক বাড়াও এবং `sudo named-checkconf -z` ও `sudo rndc reload campus.test` চালাও। Firewall-এ এই ল্যাবের জন্য যোগ করা DNS rule-গুলো সরাও। UFW-এর ক্ষেত্রে `sudo ufw status numbered` দেখে সংশ্লিষ্ট rule-এর নম্বর নিশ্চিত করে `sudo ufw delete NUMBER` চালাও। একাধিক rule থাকলে নম্বর প্রতিবার নতুন করে চেক করো। VPS-এ এই ল্যাবের জন্য যোগ করা cloud DNS rule-ও সরাও।
+`/etc/bind/campus-dns.options.conf`-এ (আগের সেটআপে `/etc/bind/named.conf.options`-এ) দুটো লাইন আবার `listen-on { 127.0.0.1; };` ও `allow-query { 127.0.0.1; };` করো। তারপর `sudo named-checkconf -z` ও `sudo rndc reconfig` চালাও। Zone file-এ `ns1`-কে `127.0.0.1` করে serial এক বাড়াও এবং `sudo named-checkconf -z` ও `sudo rndc reload campus.test` চালাও। Firewall-এ এই ল্যাবের জন্য যোগ করা DNS rule-গুলো সরাও। UFW-এর ক্ষেত্রে `sudo ufw status numbered` দেখে সংশ্লিষ্ট rule-এর নম্বর নিশ্চিত করে `sudo ufw delete NUMBER` চালাও। একাধিক rule থাকলে নম্বর প্রতিবার নতুন করে চেক করো। VPS-এ এই ল্যাবের জন্য যোগ করা cloud DNS rule-ও সরাও।
 
 ## সমস্যা হলে কী দেখবে
 
@@ -616,9 +652,11 @@ dig @127.0.0.1 portal.campus.test. A +tcp +short
 
 [Ubuntu BIND setup](https://ubuntu.com/server/docs/how-to/networking/install-dns/)
 
+<a name="update-existing"></a>
+
 ## আগে এই ল্যাব সেটআপ করা থাকলে
 
-`OS-Project` ফোল্ডারের `main` branch-এ `git pull --ff-only origin main` চালাও। চালু zone file-এ নিজের রেকর্ড থাকলে সেগুলো রেখে পরিবর্তন যোগ করো।
+`OS-Project` ফোল্ডারের `main` branch-এ `git pull --ff-only origin main` চালাও। চালু zone file-এ নিজের রেকর্ড থাকলে সেগুলো রেখে পরিবর্তন যোগ করো। আগের সেটআপে তিনটি জোন আগে থেকেই `named.conf.local`-এ ঘোষিত থাকলে নতুন zone include যোগ করার দরকার নেই। একই জোন একবার ঘোষণা করতে হয়।
 
 **আগে শুধু `campus.test` থাকলে** আগের config ও zone file-এর backup রাখো। নতুন দুইটি zone file একই ডিরেক্টরিতে বসাও।
 
@@ -629,7 +667,7 @@ sudo install -b -m 644 config/bind/db.library.test config/bind/db.192.0.2 /var/l
 sudo nano /etc/bind/named.conf.local
 ```
 
-Repo-র `config/bind/named.conf.local` থেকে `library.test` ও `2.0.192.in-addr.arpa`-এর block দুটো চালু config-এ যোগ করে সেভ করো। এরপর `sudo nano /var/lib/bind/campus-dns/db.campus.test` খুলে repo-র `config/bind/db.campus.test` থেকে নতুন TXT, CAA ও SRV লাইনগুলো যোগ করো। আগে থেকে থাকলে আবার যোগ করো না। SOA serial এক বাড়িয়ে সেভ করো। তারপর চালাও।
+Repo-র `config/bind/campus-dns.zones.conf` থেকে `library.test` ও `2.0.192.in-addr.arpa`-এর block দুটো চালু config-এ যোগ করে সেভ করো। এরপর `sudo nano /var/lib/bind/campus-dns/db.campus.test` খুলে repo-র `config/bind/db.campus.test` থেকে নতুন TXT, CAA ও SRV লাইনগুলো যোগ করো। আগে থেকে থাকলে আবার যোগ করো না। SOA serial এক বাড়িয়ে সেভ করো। তারপর চালাও।
 
 ```bash
 sudo named-checkconf -z
@@ -641,7 +679,7 @@ sudo rndc reload campus.test
 
 ### পুরোনো dashboard থেকে আপডেট
 
-আগের dashboard চালু থাকলে `/etc/bind/named.conf.options` ফাইলে `options` ব্লকের ভেতর নিচের লাইনটি যোগ করো। LAN বা VPS-এর জন্য আগে বসানো IP-গুলো রেখে দাও।
+আগের BIND config-এ port `8053`-এর listener না থাকলে `/etc/bind/named.conf.options` ফাইলে `options` ব্লকের ভেতর নিচের লাইনটি যোগ করো। `campus-dns.options.conf` include করা থাকলে listener ওই ফাইলেই আছে। LAN বা VPS-এর জন্য আগে বসানো IP-গুলো রেখে দাও।
 
 ```conf
 listen-on port 8053 tls none http default { 127.0.0.1; };

@@ -2,6 +2,8 @@
 
 একই পেজ থেকে `campus.test`, `library.test` এবং `192.0.2.0/24`-এর reverse lookup করা যায়। **Domain name** ও **Record type** বেছে **Run lookup** চাপলে উত্তর, TTL, DNS status এবং raw `dig` output দেখাবে।
 
+**Domain name** dropdown-এ campus, library ও IPv4 reverse lookup আলাদা গ্রুপে আছে। কোনো নমুনা IPv4 বেছে নিলে record type `PTR` হবে। তালিকার বাইরে নাম বা IP দিতে **Enter a custom domain or IP** বেছে নাও।
+
 | ফাইল | কাজ |
 |---|---|
 | `index.html` | ফর্ম, record filter, result table, lookup animation ও Auto-refresh |

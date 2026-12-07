@@ -1,0 +1,13 @@
+**
+!bind/
+!bind/db.campus.test
+!bind/db.library.test
+!bind/db.192.0.2
+!bind/named.conf.local
+!bind/named.conf.options
+!frontend/
+!frontend/app.py
+!frontend/index.html
+!frontend/Dockerfile
+!frontend/nginx.conf
+!frontend/run-container.sh

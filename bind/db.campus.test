@@ -14,3 +14,6 @@ portal  IN A     192.0.2.10
 portal  IN AAAA  2001:db8::10
 www     IN CNAME portal.campus.test.
 mail    IN A     192.0.2.20
+@       IN TXT   "Campus DNS Lab"
+@       IN CAA   0 issue ";"
+_sip._tcp IN SRV 10 5 5060 portal.campus.test.

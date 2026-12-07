@@ -1,0 +1,359 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>DNS Lookup · Campus DNS Lab</title>
+  <link rel="icon" href="data:,">
+  <style>
+    :root {
+      color-scheme: light;
+      --ink: #13233a; --muted: #51647c; --line: #d9e3ef; --surface: #fff;
+      --blue: #2458d3; --blue-dark: #1947b8; --blue-soft: #edf3ff;
+      --mono: ui-monospace, 'SFMono-Regular', Consolas, 'Liberation Mono', monospace;
+      font-family: system-ui, sans-serif; background: #f4f7fc; color: var(--ink);
+    }
+    * { box-sizing: border-box; }
+    [hidden] { display: none !important; }
+    body { margin: 0; }
+    button, input, select { font: inherit; }
+    button { cursor: pointer; }
+    :is(button, input, select, summary):focus-visible { outline: 3px solid var(--blue); outline-offset: 3px; }
+    button:disabled { opacity: .65; cursor: wait; }
+    .topbar { background: #101f37; color: #fff; border-bottom: 1px solid #243751; }
+    .bar-inner, main { width: min(calc(100% - 3rem), 1130px); margin-inline: auto; }
+    .bar-inner { min-height: 66px; display: flex; align-items: center; justify-content: space-between; gap: .8rem; }
+    .brand { font-size: .96rem; letter-spacing: -.01em; font-weight: 720; display: flex; align-items: center; gap: .62rem; }
+    .brand-mark { display: grid; place-items: center; width: 2rem; height: 2rem; border-radius: .5rem; background: #2858d1; color: #fff; font-size: 1.2rem; }
+    .zone { padding: .35rem .6rem; border: 1px solid #3a4d68; border-radius: .38rem; color: #e0ebff; font: .78rem var(--mono); }
+    main { padding: clamp(2.15rem, 6vw, 4rem) 0 3rem; }
+    h1 { font-size: clamp(2.4rem, 5.5vw, 3.65rem); letter-spacing: -.06em; line-height: 1.06; margin: 0; }
+    .intro { margin: .85rem 0 2rem; color: var(--muted); line-height: 1.55; }
+    .workspace { display: grid; grid-template-columns: minmax(245px, 310px) minmax(0, 1fr); gap: 1.25rem; align-items: start; }
+    .panel { background: var(--surface); border: 1px solid var(--line); border-radius: .85rem; box-shadow: 0 5px 18px #213e6a09; overflow: hidden; }
+    .sidebar { padding: 1.3rem; }
+    h2 { margin: 0; font-size: 1.15rem; letter-spacing: -.025em; }
+    .field { margin: 1rem 0; min-width: 0; }
+    .field label { display: block; margin-bottom: .38rem; font-size: .84rem; font-weight: 700; }
+    .field input, .field select { width: 100%; min-width: 0; height: 2.65rem; padding: .45rem .62rem; background: #fff; color: var(--ink); border: 1px solid #a6b8d0; border-radius: .45rem; }
+    .field input { font-size: .9rem; }
+    .two-fields { display: grid; grid-template-columns: 1fr 1fr; gap: .65rem; }
+    .two-fields .field { margin-top: 0; }
+    .transport-help { margin: 0 0 .85rem; font-size: .78rem; line-height: 1.45; color: var(--muted); }
+    .check { display: flex; align-items: center; gap: .46rem; font-size: .87rem; color: var(--muted); margin-bottom: 1.05rem; }
+    .check input { width: 16px; height: 16px; margin: 0; accent-color: var(--blue); }
+    .submit { width: 100%; min-height: 2.75rem; border: 0; border-radius: .45rem; background: var(--blue); color: #fff; font-weight: 700; }
+    .submit:hover:not(:disabled) { background: var(--blue-dark); }
+    .presets { display: grid; grid-template-columns: 1fr 1fr; gap: .48rem; padding-top: 1rem; margin-top: 1.15rem; border-top: 1px solid var(--line); }
+    .presets p { grid-column: 1 / -1; margin: 0 0 .15rem; font-size: .8rem; color: var(--muted); font-weight: 680; }
+    .preset { padding: .45rem .36rem; border: 1px solid #c9d6e8; background: #f9fbff; border-radius: .4rem; font-size: .81rem; font-weight: 650; color: #24456e; }
+    .preset:hover { background: var(--blue-soft); border-color: #9fb6de; }
+    .result-head { display: flex; align-items: start; justify-content: space-between; gap: .65rem; flex-wrap: wrap; padding: 1.3rem 1.35rem 1rem; }
+    #query-label { margin: .38rem 0 0; font: .82rem/1.5 var(--mono); color: var(--muted); overflow-wrap: anywhere; }
+    .rcode { border-radius: 1rem; padding: .3rem .63rem; font: 700 .74rem var(--mono); background: #e9eff7; color: #435975; }
+    .rcode.ok { background: #e6f6ef; color: #146646; }
+    .rcode.error { background: #feefec; color: #a33424; }
+    .metrics { margin: 0 1.35rem 1.1rem; padding: .85rem 0; border-block: 1px solid var(--line); display: grid; grid-template-columns: minmax(0, 1.75fr) repeat(2, minmax(0, 1fr)); gap: .45rem; }
+    .metrics dt { font-size: .74rem; color: var(--muted); }
+    .metrics dd { margin: .3rem 0 0; font: 650 .86rem/1.3 var(--mono); overflow-wrap: anywhere; }
+    .stage { min-height: 154px; position: relative; }
+    .message { padding: .7rem 1.35rem 1.15rem; margin: 0; color: var(--muted); font-size: .91rem; }
+    .table-wrap { overflow-x: auto; }
+    table { border-collapse: collapse; table-layout: fixed; width: 100%; text-align: left; min-width: 480px; font-size: .82rem; }
+    th:nth-child(1) { width: 33%; }
+    th:nth-child(2) { width: 13%; }
+    th:nth-child(3) { width: 11%; }
+    th, td { padding: .75rem .5rem; vertical-align: top; }
+    th:first-child, td:first-child { padding-left: 1.35rem; }
+    th:last-child, td:last-child { padding-right: 1.35rem; }
+    th { background: #f0f4fa; color: #405570; font-size: .74rem; font-weight: 730; }
+    td { border-bottom: 1px solid #e5edf6; font-family: var(--mono); }
+    td:first-child, td:last-child { overflow-wrap: anywhere; }
+    td:nth-child(2), td:nth-child(3) { white-space: nowrap; }
+    .type { font-weight: 700; color: #244f98; }
+    .loader { min-height: 150px; display: grid; place-content: center; justify-items: center; padding: 1rem; text-align: center; gap: .75rem; color: var(--muted); }
+    .loader p { margin: 0; font-size: .86rem; }
+    .signal { display: flex; align-items: center; gap: .18rem; height: 2rem; }
+    .signal span { display: block; width: 7px; height: 19px; border-radius: 6px; background: var(--blue); transform-origin: center; animation: signal .66s ease-in-out infinite alternate; }
+    .signal span:nth-child(2) { animation-delay: .10s; }
+    .signal span:nth-child(3) { animation-delay: .20s; }
+    .signal span:nth-child(4) { animation-delay: .30s; }
+    .signal span:nth-child(5) { animation-delay: .40s; }
+    @keyframes signal { from { transform: scaleY(.42); opacity: .4; } to { transform: scaleY(1.35); opacity: 1; } }
+    .arrived { animation: arrive .28s ease-out both; }
+    @keyframes arrive { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: translateY(0); } }
+    details { border-top: 1px solid var(--line); margin-top: .35rem; }
+    summary { padding: .82rem 1.35rem; font-size: .84rem; font-weight: 700; color: #284a78; cursor: pointer; }
+    .raw-body { padding: 0 1.35rem 1.15rem; }
+    .raw-body button { display: block; margin: 0 0 .55rem auto; background: #fff; border: 1px solid #c4d3e9; border-radius: .35rem; padding: .37rem .65rem; font-size: .79rem; color: #24456e; }
+    #validation-status { margin-left: .55rem; font-weight: 650; }
+    pre { margin: 0; max-height: 310px; overflow: auto; border-radius: .45rem; background: #101f37; color: #e9f0ff; font: .77rem/1.55 var(--mono); padding: .8rem; }
+    @media (max-width: 720px) {
+      .bar-inner, main { width: min(calc(100% - 2rem), 550px); }
+      .workspace { grid-template-columns: minmax(0, 1fr); }
+      .intro { margin-bottom: 1.4rem; }
+    }
+    @media (prefers-reduced-motion: reduce) { .signal span, .arrived { animation: none; } }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="bar-inner">
+      <div class="brand"><span class="brand-mark" aria-hidden="true">⌘</span> Campus DNS Lab</div>
+      <span class="zone">campus.test · library.test</span>
+    </div>
+  </header>
+  <main>
+    <h1>DNS Lookup</h1>
+    <p class="intro">Query BIND and inspect DNS records, response codes, and TTLs.</p>
+    <div class="workspace">
+      <section class="panel sidebar" aria-labelledby="query-title">
+        <h2 id="query-title">DNS query</h2>
+        <form id="lookup">
+          <div class="field">
+            <label for="domain">Domain name</label>
+            <input id="domain" name="name" value="portal.campus.test" list="lab-domains" maxlength="254" spellcheck="false" autocomplete="off" required>
+            <datalist id="lab-domains">
+              <option value="campus.test"><option value="portal.campus.test"><option value="www.campus.test">
+              <option value="mail.campus.test"><option value="ns1.campus.test"><option value="_sip._tcp.campus.test">
+              <option value="library.test"><option value="catalog.library.test"><option value="www.library.test">
+              <option value="2.0.192.in-addr.arpa"><option value="192.0.2.10"><option value="192.0.2.20"><option value="192.0.2.30">
+            </datalist>
+          </div>
+          <div class="two-fields">
+            <div class="field">
+              <label for="record-type">Record type</label>
+              <select id="record-type" name="type">
+                <optgroup label="Lab records">
+                  <option>A</option><option>AAAA</option><option>CNAME</option><option>MX</option>
+                  <option>NS</option><option>SOA</option><option>TXT</option><option>SRV</option><option>CAA</option><option>PTR</option>
+                </optgroup>
+                <optgroup label="DNSSEC records">
+                  <option>DNSKEY</option><option>RRSIG</option><option>NSEC</option><option>NSEC3</option>
+                  <option>NSEC3PARAM</option><option>DS</option><option>CDS</option><option>CDNSKEY</option>
+                </optgroup>
+                <optgroup label="More record types">
+                  <option>CERT</option><option>CSYNC</option><option>DHCID</option><option>DNAME</option><option>HINFO</option>
+                  <option>HTTPS</option><option>IPSECKEY</option><option>LOC</option><option>NAPTR</option><option>OPENPGPKEY</option>
+                  <option>RP</option><option>SMIMEA</option><option>SSHFP</option><option>SVCB</option><option>TLSA</option>
+                  <option>URI</option><option>ZONEMD</option><option value="custom">Custom TYPE number</option>
+                </optgroup>
+              </select>
+            </div>
+            <div class="field">
+              <label for="transport">Transport</label>
+              <select id="transport" name="transport" aria-describedby="transport-help"><option value="udp">UDP (recommended)</option><option value="tcp">TCP</option></select>
+            </div>
+          </div>
+          <div class="field" id="custom-type-field" hidden>
+            <label for="custom-type">DNS TYPE number</label>
+            <input id="custom-type" type="number" min="1" max="65534" step="1" placeholder="257 for CAA">
+          </div>
+          <p class="transport-help" id="transport-help">DNS defaults to port 53 for both. Use UDP for routine lookups and TCP for large or truncated answers.</p>
+          <label class="check"><input type="checkbox" id="dnssec"> Verify DNSSEC</label>
+          <label class="check"><input type="checkbox" id="auto-refresh"> Auto-refresh every 5 seconds</label>
+          <button class="submit" id="submit-lookup" type="submit">Run lookup</button>
+        </form>
+        <div class="presets" aria-label="Example queries">
+          <p>Quick lookups</p>
+          <button type="button" class="preset" data-domain="portal.campus.test" data-type="A">Portal IPv4</button>
+          <button type="button" class="preset" data-domain="portal.campus.test" data-type="AAAA">Portal IPv6</button>
+          <button type="button" class="preset" data-domain="www.campus.test" data-type="CNAME">Web alias</button>
+          <button type="button" class="preset" data-domain="campus.test" data-type="MX">Mail server</button>
+          <button type="button" class="preset" data-domain="catalog.library.test" data-type="A">Library IPv4</button>
+          <button type="button" class="preset" data-domain="192.0.2.10" data-type="PTR">Reverse lookup</button>
+        </div>
+      </section>
+      <section class="panel" id="result-panel" aria-labelledby="results-title">
+        <header class="result-head">
+          <div><h2 id="results-title">Query result</h2><p id="query-label">Choose a domain and record type.</p></div>
+          <span id="rcode" class="rcode" hidden></span>
+        </header>
+        <dl class="metrics">
+          <div><dt>DNS server</dt><dd id="server">—</dd></div>
+          <div><dt>Query time</dt><dd id="time">—</dd></div>
+          <div><dt>Answers</dt><dd id="count">—</dd></div>
+        </dl>
+        <div class="stage" id="stage">
+          <div id="loader" class="loader" role="status" aria-live="polite" hidden>
+            <div class="signal" aria-hidden="true"><span></span><span></span><span></span><span></span><span></span></div>
+            <p>Waiting for a response from BIND…</p>
+          </div>
+          <div id="result-body">
+            <p id="message" class="message" role="status" aria-live="polite">Run a lookup to see the answer.</p>
+            <div id="table-wrap" class="table-wrap" tabindex="0" aria-label="DNS answer records, scroll for more" hidden>
+              <table aria-label="DNS answers">
+                <thead><tr><th scope="col">Name</th><th scope="col">Type</th><th scope="col">TTL</th><th scope="col">Value</th></tr></thead>
+                <tbody id="answers"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+        <details id="raw" hidden>
+          <summary>Raw dig output</summary>
+          <div class="raw-body"><button id="copy" type="button">Copy output</button><pre id="raw-output"></pre></div>
+        </details>
+        <details id="validation" hidden>
+          <summary>DNSSEC <span id="validation-status" class="rcode"></span></summary>
+          <div class="raw-body"><pre id="validation-output"></pre></div>
+        </details>
+      </section>
+    </div>
+  </main>
+  <script>
+    const $ = (id) => document.getElementById(id);
+    const form = $('lookup');
+    const presets = [...document.querySelectorAll('.preset')];
+    const controls = [...form.elements, ...presets];
+    const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)');
+    const rcode = $('rcode');
+    const message = $('message');
+    const answers = $('answers');
+    const resultBody = $('result-body');
+    const raw = $('raw');
+    const rawOutput = $('raw-output');
+    const copy = $('copy');
+    const validation = $('validation');
+    let lastQuery;
+    let currentRequest;
+
+    function showMessage(text) {
+      message.hidden = !text;
+      message.textContent = text;
+    }
+
+    function renderResult(result) {
+      rcode.className = `rcode ${result.status === 'NOERROR' ? 'ok' : 'error'}`;
+      rcode.textContent = result.status;
+      rcode.hidden = false;
+      $('query-label').textContent = `${result.domain} · ${result.type} · ${result.transport} · Port ${result.server_port}`;
+      $('server').textContent = result.server;
+      $('time').textContent = result.query_ms === null ? '—' : `${result.query_ms} ms`;
+      $('count').textContent = result.answers.length;
+      const rows = result.answers.map((answer) => {
+        const row = document.createElement('tr');
+        [answer.name, answer.type, `${answer.ttl}s`, answer.value].forEach((text, index) => {
+          const cell = row.insertCell();
+          cell.textContent = text;
+          if (index === 1) cell.className = 'type';
+        });
+        return row;
+      });
+      answers.replaceChildren(...rows);
+      $('table-wrap').hidden = rows.length === 0;
+      const messages = {
+        NOERROR: rows.length ? `${rows.length} DNS answer${rows.length === 1 ? '' : 's'} returned.` : 'No records of this type were returned for the domain.',
+        NXDOMAIN: 'BIND reports that this domain does not exist.',
+        REFUSED: 'BIND refused this query. Try a domain from the lab suggestions.',
+      };
+      showMessage(result.truncated
+        ? 'This UDP response was truncated. Choose TCP and run the lookup again.'
+        : messages[result.status] || `BIND returned ${result.status}.`);
+      rawOutput.textContent = result.raw;
+      raw.hidden = false;
+      validation.hidden = !result.dnssec;
+      if (result.dnssec) {
+        const labels = {
+          validated: 'Fully validated', failed: 'Validation failed', unavailable: 'Validation unavailable',
+        };
+        $('validation-status').textContent = labels[result.dnssec.status];
+        $('validation-status').className = `rcode ${result.dnssec.status === 'validated' ? 'ok' : 'error'}`;
+        $('validation-output').textContent = result.dnssec.raw;
+      }
+    }
+
+    async function lookup(filters, manual) {
+      if (!manual && currentRequest) return;
+      currentRequest?.abort();
+      const request = new AbortController();
+      currentRequest = request;
+      let animation = Promise.resolve();
+      if (manual) {
+        controls.forEach(control => control.disabled = true);
+        $('submit-lookup').textContent = 'Looking up…';
+        $('query-label').textContent = `${filters.get('name')} · ${filters.get('type')} · ${filters.get('transport').toUpperCase()}`;
+        for (const id of ['server', 'time', 'count']) $(id).textContent = '—';
+        rcode.hidden = true;
+        raw.hidden = true;
+        raw.open = false;
+        validation.hidden = true;
+        validation.open = true;
+        resultBody.classList.remove('arrived');
+        resultBody.hidden = true;
+        $('loader').hidden = false;
+        const narrow = matchMedia('(max-width: 720px)').matches;
+        if (narrow && $('result-panel').getBoundingClientRect().top > window.innerHeight * .55) {
+          $('result-panel').scrollIntoView({ block: 'start', behavior: 'instant' });
+        }
+        if (!reduceMotion.matches) animation = new Promise(resolve => setTimeout(resolve, 420));
+      }
+      try {
+        const response = await fetch(`/api/lookup?${filters}`, { signal: request.signal, cache: 'no-store' });
+        const data = await response.json();
+        if (!response.ok) throw new Error(data.error);
+        await animation;
+        if (request.signal.aborted) return;
+        copy.textContent = 'Copy output';
+        renderResult(data);
+      } catch (error) {
+        await animation;
+        if (request.signal.aborted) return;
+        rcode.className = 'rcode error';
+        rcode.textContent = 'LOOKUP ERROR';
+        rcode.hidden = false;
+        for (const id of ['server', 'time', 'count']) $(id).textContent = '—';
+        for (const id of ['table-wrap', 'raw', 'validation']) $(id).hidden = true;
+        showMessage(error.message || 'The lookup failed. Please try again.');
+      } finally {
+        if (currentRequest === request) {
+          currentRequest = undefined;
+          if (manual) {
+            $('loader').hidden = true;
+            resultBody.hidden = false;
+            resultBody.classList.add('arrived');
+            controls.forEach(control => control.disabled = false);
+            $('submit-lookup').textContent = 'Run lookup';
+          }
+        }
+      }
+    }
+
+    form.addEventListener('submit', (event) => {
+      event.preventDefault();
+      lastQuery = new URLSearchParams(new FormData(form));
+      if (lastQuery.get('type') === 'custom') lastQuery.set('type', `TYPE${$('custom-type').value}`);
+      if ($('dnssec').checked) lastQuery.set('dnssec', 'yes');
+      lookup(lastQuery, true);
+    });
+
+    function showCustomType() {
+      const custom = $('record-type').value === 'custom';
+      $('custom-type-field').hidden = !custom;
+      $('custom-type').required = custom;
+    }
+    $('record-type').addEventListener('change', showCustomType);
+
+    window.setInterval(() => {
+      if ($('auto-refresh').checked && lastQuery && !document.hidden) lookup(lastQuery, false);
+    }, 5000);
+
+    for (const button of presets) {
+      button.addEventListener('click', () => {
+        $('domain').value = button.dataset.domain;
+        $('record-type').value = button.dataset.type;
+        showCustomType();
+        form.requestSubmit();
+      });
+    }
+
+    copy.addEventListener('click', async () => {
+      try {
+        await navigator.clipboard.writeText(rawOutput.textContent);
+        copy.textContent = 'Copied';
+      } catch {
+        copy.textContent = 'Select the text to copy';
+      }
+    });
+  </script>
+</body>
+</html>

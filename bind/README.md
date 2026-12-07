@@ -1,6 +1,6 @@
 # BIND ফাইলগুলোর লাইন ধরে ব্যাখ্যা
 
-এই গাইডে `campus.test` DNS ল্যাবের তিনটি config ও zone file ব্যাখ্যা করা হয়েছে। `named.conf.options` সার্ভার কীভাবে চলবে তা ঠিক করে, `named.conf.local` জোন ও DNSSEC সেট করে, আর `db.campus.test` জোনের রেকর্ড রাখে। লাইন নম্বরগুলো repo-তে থাকা মূল ফাইলের।
+এই গাইডে Campus DNS Lab-এর config ও zone file ব্যাখ্যা করা হয়েছে। Forward zone দুটি `campus.test` ও `library.test`। Reverse zone `2.0.192.in-addr.arpa`। `named.conf.options` সার্ভার কীভাবে চলবে তা ঠিক করে, `named.conf.local` জোন ও DNSSEC সেট করে, আর `db.campus.test` জোনের রেকর্ড রাখে। লাইন নম্বরগুলো repo-তে থাকা মূল ফাইলের।
 
 ## `named.conf.options` — সার্ভারের সাধারণ সেটিংস
 
@@ -18,7 +18,7 @@ Ubuntu-তে ফাইলটি `/etc/bind/named.conf.options`-এ বসে।
 | ৮ | `dnssec-validation no;` | BIND-এর resolver-এ DNSSEC validation বন্ধ রাখে। জোন signing চলে `named.conf.local`-এর policy দিয়ে, আর ডেমোতে signature যাচাই করে `delv`। |
 | ৯ | `};` | `options` ব্লক শেষ করে। |
 
-## `named.conf.local` — `campus.test` জোন ও DNSSEC
+## `named.conf.local` — forward ও reverse জোন এবং DNSSEC
 
 Ubuntu-তে ফাইলটি `/etc/bind/named.conf.local`-এ বসে। এটি BIND-কে বলে জোনের মূল রেকর্ড ও signing key কোথায় থাকবে এবং কীভাবে জোন সাইন হবে। [BIND 9 DNSSEC Guide](https://bind9.readthedocs.io/en/v9.18.41/dnssec-guide.html)
 
@@ -32,6 +32,10 @@ Ubuntu-তে ফাইলটি `/etc/bind/named.conf.local`-এ বসে। �
 | ৬ | `inline-signing yes;` | BIND-কে source zone থেকে আলাদা signed কপি বজায় রাখতে বলে। Signed কপিটি `db.campus.test.signed` হিসেবে লেখা হয়। |
 | ৭ | `notify no;` | জোন পরিবর্তন হলে অন্য সার্ভারে DNS `NOTIFY` বার্তা পাঠানো বন্ধ রাখে। এই ল্যাবে শুধু primary সার্ভার আছে। |
 | ৮ | `};` | `campus.test`-এর `zone` ব্লক শেষ করে। |
+| ৯ | ফাঁকা লাইন | পরের জোনের ব্লক চোখে আলাদা করে। |
+| ১০–১৭ | `zone "2.0.192.in-addr.arpa" { … };` | ১–৮ নম্বর লাইনের একই primary, key ও signing সেটিংস reverse IPv4 জোনে প্রয়োগ করে। ১২ নম্বর লাইন `db.192.0.2` থেকে রেকর্ড পড়ে। |
+| ১৮ | ফাঁকা লাইন | পরের জোনের ব্লক চোখে আলাদা করে। |
+| ১৯–২৬ | `zone "library.test" { … };` | একই authoritative ও signing সেটিংস দিয়ে `library.test` চালায়। ২১ নম্বর লাইন `db.library.test` থেকে রেকর্ড পড়ে। |
 
 ## `db.campus.test` — জোনের DNS রেকর্ড
 
@@ -55,8 +59,33 @@ Repo-তে এটি শুরুর zone file। Ubuntu-তে চালু �
 | ১৪ | `portal IN AAAA 2001:db8::10` | `portal.campus.test.`-এর IPv6 ঠিকানা দেয়। |
 | ১৫ | `www IN CNAME portal.campus.test.` | `www.campus.test.`-কে `portal.campus.test.`-এর alias করে। |
 | ১৬ | `mail IN A 192.0.2.20` | ১১ নম্বর লাইনে যে `mail.campus.test.`-কে MX target বলা হয়েছে, তার IPv4 ঠিকানা দেয়। |
+| ১৭ | `@ IN TXT "Campus DNS Lab"` | `campus.test`-এর TXT উত্তর দেয়। |
+| ১৮ | `@ IN CAA 0 issue ";"` | ল্যাব জোনের certificate issuance নিষিদ্ধ করার একটি CAA উদাহরণ। |
+| ১৯ | `_sip._tcp IN SRV 10 5 5060 portal.campus.test.` | SIP over TCP-এর উদাহরণ। Priority `10`, weight `5`, service port `5060`, target `portal.campus.test.`। |
 
 ৫–৭ নম্বর লাইনের SOA timer-গুলো secondary সার্ভারের জন্য। Negative caching-এর নিয়ম অনুযায়ী উত্তর কতক্ষণ cache হবে তা SOA TTL এবং `MINIMUM`-এর মধ্যে ছোট মান দিয়ে নির্ধারিত হয়। [RFC 2308](https://datatracker.ietf.org/doc/html/rfc2308)
+
+## `db.library.test` — দ্বিতীয় forward জোন
+
+| লাইন | কাজ |
+|---|---|
+| ১–২ | `library.test.` origin ও ৬০ সেকেন্ড TTL। |
+| ৩–৪ | `ns1.campus.test.`-কে primary এবং `hostmaster@library.test`-কে যোগাযোগের ঠিকানা হিসেবে SOA-তে রাখে। Serial ও timer এখানেই আছে। |
+| ৫–৬ | একই name server ঘোষণা করে ও `Library DNS Lab` TXT উত্তর দেয়। |
+| ৭–৮ | `catalog.library.test.`-এর IPv4 `192.0.2.30` ও IPv6 `2001:db8::30`। |
+| ৯ | `www.library.test.` থেকে `catalog.library.test.`-এর CNAME। |
+
+## `db.192.0.2` — IPv4 reverse জোন
+
+| লাইন | কাজ |
+|---|---|
+| ১–২ | `2.0.192.in-addr.arpa.` origin ও ৬০ সেকেন্ড TTL। |
+| ৩–৮ | Reverse জোনের primary name server, যোগাযোগের ঠিকানা, serial ও timer। |
+| ৯ | SOA ও বাকি রেকর্ড আলাদা করার ফাঁকা লাইন। |
+| ১০ | `ns1.campus.test.` authoritative name server। |
+| ১১–১৩ | `192.0.2.10`, `.20` এবং `.30` থেকে যথাক্রমে portal, mail ও library catalog-এর PTR। |
+
+Reverse lookup ও dashboard-এর sample query একসঙ্গে দেখতে [frontend গাইড](../frontend/README.md) খোলো। [BIND zone file guide](https://bind9.readthedocs.io/en/v9.18.27/chapter3.html)
 
 ## নেটওয়ার্ক মোডে কোন লাইন বদলায়
 

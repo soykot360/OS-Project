@@ -1,5 +1,7 @@
 # Campus DNS Lab
 
+ব্রাউজার থেকে DNS query করতে চাইলে [Nginx dashboard-এর Docker ও Ubuntu সেটআপ](frontend/README.md) দেখো। এতে domain ও record filter, DNSSEC যাচাই এবং লাইভ রেকর্ড পরিবর্তনের ডেমো আছে।
+
 Ubuntu-র সাধারণ BIND 9 সার্ভিস দিয়ে `campus.test` চালাব। শিক্ষককে IP, alias, mail record আর DNSSEC দেখাব। ডিফল্ট ডেমো একটা Ubuntu PC বা Ubuntu VM-এই হবে। প্রথমবার প্যাকেজ ইনস্টলের জন্য ইন্টারনেট ও `sudo` লাগবে।
 
 Ubuntu 24.04 LTS (BIND 9.18) ও Ubuntu 26.04 LTS (BIND 9.20)-এ একই কমান্ড চলে। ল্যাবটা তিনভাবে চালানো যায়।
@@ -58,7 +60,7 @@ cd OS-Project
 ls bind
 ```
 
-`ls bind`-এ `named.conf.options`, `named.conf.local` ও `db.campus.test` দেখাবে। পরের ধাপের কমান্ডগুলো এই `OS-Project` ফোল্ডার থেকেই চালাও।
+`ls bind`-এ `named.conf.options`, `named.conf.local`, `db.campus.test`, `db.library.test` ও `db.192.0.2` দেখাবে। পুরোনো লোকাল স্ক্রিনশটে শুরুর তিনটি ফাইল দেখা যায়। পরের ধাপের কমান্ডগুলো এই `OS-Project` ফোল্ডার থেকেই চালাও।
 
 ![GitHub clone, OS-Project ফোল্ডারে প্রবেশ এবং তিনটি BIND ফাইলের তালিকা](docs/images/04-clone.png)
 
@@ -69,6 +71,8 @@ ls bind
 | `bind/named.conf.options` | `/etc/bind/named.conf.options` | BIND-কে `127.0.0.1`-এ শুনতে বলে |
 | `bind/named.conf.local` | `/etc/bind/named.conf.local` | `campus.test` জোন ও DNSSEC সেট করে |
 | `bind/db.campus.test` | `/var/lib/bind/campus-dns/db.campus.test` | জোনের DNS রেকর্ড রাখে |
+| `bind/db.library.test` | `/var/lib/bind/campus-dns/db.library.test` | `library.test`-এর forward lookup |
+| `bind/db.192.0.2` | `/var/lib/bind/campus-dns/db.192.0.2` | নমুনা IPv4 ঠিকানার reverse lookup |
 
 নতুন Ubuntu ল্যাব মেশিনে প্রথমবার একে একে চালাও। `install -b` আগের ফাইল থাকলে `~` ব্যাকআপ রাখে।
 
@@ -77,6 +81,8 @@ sudo install -b -m 644 bind/named.conf.options /etc/bind/named.conf.options
 sudo install -b -m 644 bind/named.conf.local /etc/bind/named.conf.local
 sudo install -d -o bind -g bind /var/lib/bind/campus-dns
 sudo install -b -m 644 bind/db.campus.test /var/lib/bind/campus-dns/db.campus.test
+sudo install -b -m 644 bind/db.library.test /var/lib/bind/campus-dns/db.library.test
+sudo install -b -m 644 bind/db.192.0.2 /var/lib/bind/campus-dns/db.192.0.2
 ls -l /etc/bind/named.conf.{options,local} /var/lib/bind/campus-dns/db.campus.test
 ```
 
@@ -187,7 +193,7 @@ delv @127.0.0.1 -a campus-trust.conf +root=campus.test. portal.campus.test. A
 
 ## ৫ জনের কাজ
 
-একটা Ubuntu PC-তেই সবাই ১ থেকে ৫ ক্রমে ডেমো দেবে। ক্লাসের আগে BIND ইনস্টল, তিনটি ফাইল কপি ও DNSSEC trust anchor তৈরি করে রাখো। রিহার্সাল শেষে `portal`-এর IPv4 `192.0.2.10` রাখো, যাতে শেষ সদস্য সবার সামনে IP বদলাতে পারে।
+একটা Ubuntu PC-তেই সবাই ১ থেকে ৫ ক্রমে ডেমো দেবে। ক্লাসের আগে BIND ইনস্টল, config ও zone file কপি ও DNSSEC trust anchor তৈরি করে রাখো। রিহার্সাল শেষে `portal`-এর IPv4 `192.0.2.10` রাখো, যাতে শেষ সদস্য সবার সামনে IP বদলাতে পারে।
 
 এই অংশ লোকাল ডেমোর। LAN বা VPS-এ ডেমো দিলে **নেটওয়ার্ক ডেমোতে ৫ জনের কাজ** অংশ দেখো।
 

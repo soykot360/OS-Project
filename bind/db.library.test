@@ -1,0 +1,9 @@
+$ORIGIN library.test.
+$TTL 60
+@       IN SOA   ns1.campus.test. hostmaster.library.test. (
+                 1 3600 600 604800 60 )
+@       IN NS    ns1.campus.test.
+@       IN TXT   "Library DNS Lab"
+catalog IN A     192.0.2.30
+catalog IN AAAA  2001:db8::30
+www     IN CNAME catalog.library.test.

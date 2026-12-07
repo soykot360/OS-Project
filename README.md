@@ -6,7 +6,6 @@ Ubuntu 26.04 LTS বা 26.10-এ BIND 9 দিয়ে একটি public DNS
 - [Public server ও firewall config](config/README.md)
 - [চারটি DNS record-এর কাজ ও test command](setup/records.md)
 - [BIND config ও zone file](config/bind/README.md)
-- [Nginx ও dashboard code](config/nginx/README.md) · [HTML ও JavaScript](frontend/README.md)
 
 ## এই প্রজেক্টে কী শেখা হবে
 
@@ -23,8 +22,6 @@ Ubuntu 26.04 LTS বা 26.10-এ BIND 9 দিয়ে একটি public DNS
 |---|---|
 | [setup/](setup/) | Ubuntu setup, পাঁচ সদস্যের ভাগ, পরীক্ষার কমান্ড ও record guide |
 | [config/bind/](config/bind/) | BIND options, দুইটি root zone ও তাদের zone files |
-| [config/nginx/](config/nginx/) | Dashboard site config |
-| [frontend/](frontend/) | Browser dashboard ও DNS message পড়ার JavaScript |
 | [docs/images/](docs/images/) | Ubuntu-তে নেওয়া ডেমোর স্ক্রিনশট |
 
-সেটআপ শেষে অন্য মেশিনের browser থেকে server-এর public IPv4-র port `8080`-এ dashboard খোলো। Dropdown-এ মূল ডোমেইন বেছে lookup দাও। Browser-এর query Nginx হয়ে BIND-এ যায়। Terminal-এর `dig` ও `delv` সরাসরি BIND-এর port `53` ব্যবহার করে।
+পাঁচজনের ডেমো শুরু করতে Ubuntu server-এ SSH দিয়ে ঢুকে [manual setup](setup/README.md#ssh-access) অনুসরণ করো। অন্য মেশিন থেকে `dig` ও `delv` দিয়ে port `53`-এ DNS record ও signature যাচাই করো।

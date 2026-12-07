@@ -1,14 +1,14 @@
 # Ubuntu-তে Campus DNS Lab — ৫ জনের ৫টি অংশ
 
-Ubuntu 26.04 LTS বা 26.10-এ BIND 9 দিয়ে `campus.test` ও `library.test` জোন চালাব। শিক্ষককে দেখাব BIND কীভাবে zone file থেকে `A`, `AAAA`, `CNAME` ও `MX` উত্তর দেয় এবং DNSSEC signature কীভাবে যাচাই হয়। একটি public Ubuntu server-এ সেটআপ হবে। বাকি সদস্যরা নিজের মেশিন থেকে server-এর public IPv4 দিয়ে DNS ও dashboard পরীক্ষা করবে।
+Ubuntu 26.04 LTS বা 26.10-এ BIND 9 দিয়ে `campus.test` ও `library.test` জোন চালাব। শিক্ষককে দেখাব BIND কীভাবে zone file থেকে `A`, `AAAA`, `CNAME` ও `MX` উত্তর দেয় এবং DNSSEC signature কীভাবে যাচাই হয়। একটি public Ubuntu server-এ সেটআপ হবে। বাকি সদস্যরা নিজের মেশিন থেকে server-এর public IPv4 দিয়ে DNS query পরীক্ষা করবে।
 
 | সদস্য | স্তর | কাজ ও শিক্ষককে দেখাবে |
 |---|---|---|
-| [১](#part-1) | **Easy** | প্যাকেজ বসানো, GitHub থেকে clone, Ubuntu ও BIND-এর version। |
+| [১](#part-1) | **Easy** | SSH দিয়ে ঢোকা, প্যাকেজ বসানো, Ubuntu ও BIND-এর version। |
 | [২](#part-2) | **Medium** | বিদ্যমান config-এ নির্দিষ্ট লাইন edit, নতুন zone file বসানো, config check এবং `named` চালু। |
 | [৩](#part-3) | **Easy** | চারটি DNS record-এর কাজ ও `dig`-এর ফল। |
 | [৪](#dnssec) | **Hard** | BIND-এর `RRSIG`, নিজের public key দিয়ে trust anchor, `delv`-এ `fully validated`। |
-| [৫](#dashboard-install) | **Medium** | Public Nginx dashboard এবং IP বদলে আবার lookup। |
+| [৫](#part-5) | **Medium** | বাইরে থেকে UDP ও TCP test, IP বদলে আবার lookup। |
 
 <a name="ssh-access"></a>
 
@@ -20,7 +20,7 @@ VPS provider-এর panel থেকে server-এর public IPv4 নাও। �
 ssh -p 2202 dns@203.0.113.10
 ```
 
-এখানে `dns` হলো server-এর SSH user এবং `2202` হলো SSH port। SSH ঢুকলে `whoami` চালিয়ে `dns` দেখো। নিচের setup commandগুলো ওই SSH session-এ চালাবে, যদি আলাদাভাবে Client-এ চালাতে বলা না হয়। প্যাকেজের জন্য Internet ও `sudo` লাগবে। [SSH ও public firewall ports](../config/README.md#public-mode)
+এখানে `dns` হলো server-এর SSH user এবং `2202` হলো SSH port। SSH ঢুকলে `whoami` চালিয়ে `dns` দেখো। নিচের setup commandগুলো ওই SSH session-এ চালাবে, যদি আলাদাভাবে Client-এ চালাতে বলা না হয়। প্যাকেজের জন্য Internet ও `sudo` লাগবে। [SSH ও DNS firewall ports](../config/README.md#public-mode)
 
 নিচের স্ক্রিনশটগুলো আগের Ubuntu 24.04 LTS ডেমোর। কিছু ছবিতে পুরোনো file path বা `portal.campus.test` দেখা যায়। বর্তমান কমান্ডে `campus.test` ও `library.test` ব্যবহার করো। একই কমান্ড Ubuntu 24.04 LTS-এও চলে।
 
@@ -45,7 +45,7 @@ sudo apt update
 ![apt update](../docs/images/01-apt-update.png)
 
 ```bash
-sudo apt install git ca-certificates bind9 bind9-utils bind9-dnsutils nano nginx curl
+sudo apt install bind9 bind9-utils bind9-dnsutils nano
 ```
 
 ইনস্টল নিশ্চিত করতে বললে `Y` দিয়ে Enter চাপো।
@@ -53,51 +53,119 @@ sudo apt install git ca-certificates bind9 bind9-utils bind9-dnsutils nano nginx
 ![apt install-এর নিশ্চিতকরণ](../docs/images/02-apt-install.png)
 
 ```bash
-dpkg-query -W bind9 bind9-utils bind9-dnsutils nginx
+dpkg-query -W bind9 bind9-utils bind9-dnsutils
 ```
 
 ![BIND প্যাকেজের version](../docs/images/03-package-versions.png)
 
-```bash
-git clone https://github.com/soykot360/OS-Project.git
-cd OS-Project
-ls config/bind
-```
-
-![Repo clone ও ফাইলের তালিকা](../docs/images/04-clone.png)
-
-শিক্ষককে Ubuntu version, BIND package আর repo দেখাও। ফাইল কপির কমান্ড `OS-Project` ফোল্ডার থেকে চালাবে।
+শিক্ষককে Ubuntu version ও BIND package দেখাও। এরপর একই SSH session-এ config ও zone file তৈরি করো।
 
 <a name="part-2"></a>
 <a name="bind-config"></a>
 
 ## ২. সদস্য ২ — Config ও zone file বসাও · Medium
 
-নতুন সেটআপে নিচের চারটি project file কপি করো। আগের Campus DNS Lab আপডেট করলে [আগের সেটআপের নির্দেশনা](#update-existing) দেখো।
-
-| Repo থেকে | Ubuntu-তে |
-|---|---|
-| `config/bind/campus-dns.options.conf` | `/etc/bind/campus-dns.options.conf` |
-| `config/bind/campus-dns.zones.conf` | `/etc/bind/campus-dns.zones.conf` |
-| `config/bind/db.campus.test` | `/var/lib/bind/campus-dns/db.campus.test` |
-| `config/bind/db.library.test` | `/var/lib/bind/campus-dns/db.library.test` |
+প্রথমে directory তৈরি করো। তারপর প্রতিটি `sudo nano` চালিয়ে ওই ফাইলের নিচে দেওয়া block কপি করো। Nano-তে `Ctrl+O`, `Enter`, তারপর `Ctrl+X` দিয়ে সেভ করে বের হও।
 
 ```bash
-sudo install -m 644 config/bind/campus-dns.options.conf config/bind/campus-dns.zones.conf /etc/bind/
 sudo install -d -o bind -g bind /var/lib/bind/campus-dns
-sudo install -m 644 config/bind/db.campus.test config/bind/db.library.test /var/lib/bind/campus-dns/
 ```
 
-**Zone file-এ public IP বসাও।**
+### ক. BIND-এর project options
+
+```bash
+sudo nano /etc/bind/campus-dns.options.conf
+```
+
+```conf
+// Serve the authoritative lab zones on public-facing IPv4 port 53.
+listen-on { any; };
+allow-query { any; };
+
+allow-transfer { none; };
+recursion no;
+rate-limit { responses-per-second 10; };
+```
+
+### খ. দুইটি zone ঘোষণা
+
+```bash
+sudo nano /etc/bind/campus-dns.zones.conf
+```
+
+```conf
+zone "campus.test" {
+    type primary;
+    file "/var/lib/bind/campus-dns/db.campus.test";
+    key-directory "/var/lib/bind/campus-dns";
+    dnssec-policy default;
+    inline-signing yes;
+    notify no;
+};
+
+zone "library.test" {
+    type primary;
+    file "/var/lib/bind/campus-dns/db.library.test";
+    key-directory "/var/lib/bind/campus-dns";
+    dnssec-policy default;
+    inline-signing yes;
+    notify no;
+};
+```
+
+### গ. campus.test-এর zone file
 
 ```bash
 sudo nano /var/lib/bind/campus-dns/db.campus.test
+```
+
+```conf
+$ORIGIN campus.test.
+$TTL 60
+@       IN SOA   ns1.campus.test. hostmaster.campus.test. (
+                 2       ; serial: increase after edits
+                 3600    ; refresh
+                 600     ; retry
+                 604800  ; expire
+                 60 )    ; negative cache TTL
+
+@       IN NS    ns1.campus.test.
+@       IN A     192.0.2.10
+@       IN AAAA  2001:db8::10
+@       IN MX    10 mail.campus.test.
+www     IN CNAME campus.test.
+ns1     IN A     192.0.2.10
+mail    IN A     192.0.2.20
+```
+
+### ঘ. library.test-এর zone file
+
+```bash
 sudo nano /var/lib/bind/campus-dns/db.library.test
 ```
 
-দুই ফাইলের `@ IN A` ও `ns1 IN A` লাইনের `192.0.2.10` বদলে server-এর public IPv4 বসাও। নতুন জোন প্রথমবার বসালে serial-এর শুরুর মান ব্যবহার করা যায়। আগে থেকেই চালু জোনে edit করলে serial এক বাড়াও। `2001:db8::10` ও mail host-এর IPv4 ডেমোর নমুনা। বাস্তব public IPv6 বা mail server থাকলে নিজের ঠিকানা বসাও। `Ctrl+O`, `Enter`, `Ctrl+X` দিয়ে সেভ করো।
+```conf
+$ORIGIN library.test.
+$TTL 60
+@       IN SOA   ns1.library.test. hostmaster.library.test. (
+                 2       ; serial: increase after edits
+                 3600    ; refresh
+                 600     ; retry
+                 604800  ; expire
+                 60 )    ; negative cache TTL
 
-**Ubuntu-র বিদ্যমান options ফাইলে তিনটি লাইন মিলিয়ে নাও।**
+@       IN NS    ns1.library.test.
+@       IN A     192.0.2.10
+@       IN AAAA  2001:db8::30
+@       IN MX    10 mail.library.test.
+www     IN CNAME library.test.
+ns1     IN A     192.0.2.10
+mail    IN A     192.0.2.20
+```
+
+দুই zone file-এর `@ IN A` ও `ns1 IN A` লাইনে উদাহরণের `192.0.2.10` বদলে server-এর public IPv4 বসাও। আগে চালু থাকা zone edit করলে SOA serial এক বাড়াও। `AAAA` ও mail host-এর address ডেমোর নমুনা। বাস্তব IPv6 বা mail server থাকলে সেই ঠিকানা ব্যবহার করো।
+
+### ঙ. Ubuntu-র বিদ্যমান options ফাইলে তিনটি লাইন মিলিয়ে নাও
 
 ```bash
 sudo cp --backup=numbered /etc/bind/named.conf.options /etc/bind/named.conf.options.before-campus-dns
@@ -112,7 +180,9 @@ Ubuntu 26-এর নতুন config-এ `options` ব্লকের ভেত�
     include "/etc/bind/campus-dns.options.conf";
 ```
 
-Nano-তে `Ctrl+O`, `Enter`, `Ctrl+X`। তারপর বিদ্যমান `named.conf.local` খোলো।
+Nano-তে `Ctrl+O`, `Enter`, `Ctrl+X`।
+
+### চ. বিদ্যমান `named.conf.local`-এ zone include যোগ করো
 
 ```bash
 sudo cp --backup=numbered /etc/bind/named.conf.local /etc/bind/named.conf.local.before-campus-dns
@@ -125,7 +195,7 @@ sudo nano /etc/bind/named.conf.local
 include "/etc/bind/campus-dns.zones.conf";
 ```
 
-![আগের ডেমোতে config ও zone file বসানো](../docs/images/05-copy-config.png)
+![আগের ডেমোতে তৈরি config ও zone file-এর উদাহরণ](../docs/images/05-copy-config.png)
 
 ```bash
 sudo named-checkconf -z
@@ -157,7 +227,7 @@ Ubuntu client-এ `dig`, `delv` বা `curl` না থাকলে চাল�
 
 ```bash
 sudo apt update
-sudo apt install bind9-dnsutils curl
+sudo apt install bind9-dnsutils
 ```
 
 Client-এর Terminal-এ এই কমান্ডগুলো চালাও। `203.0.113.10` বদলে public server IP বসাও।
@@ -217,50 +287,19 @@ delv @"$SERVER_IP" -a campus-trust.conf +root=library.test. library.test. A
 
 ![delv-এ fully validated](../docs/images/10-dnssec-validation.png)
 
-<a name="dashboard-install"></a>
+<a name="part-5"></a>
 
-## ৫. সদস্য ৫ — Dashboard ও লাইভ পরিবর্তন দেখাও · Medium
+## ৫. সদস্য ৫ — বাইরে থেকে DNS ও লাইভ রেকর্ড বদল দেখাও · Medium
 
-এই ধাপে দুইটি নতুন frontend ফাইল ও একটি নতুন Nginx site বসে। Ubuntu-র `/etc/nginx/nginx.conf` এবং package-এর default site রেখে দাও।
-
-| Repo থেকে | Ubuntu-তে |
-|---|---|
-| `frontend/index.html` | `/opt/campus-dns-dashboard/index.html` |
-| `frontend/dns.js` | `/opt/campus-dns-dashboard/dns.js` |
-| `config/nginx/campus-dns-dashboard.conf` | `/etc/nginx/sites-available/campus-dns-dashboard` |
+অন্য মেশিনের Terminal থেকে server-এর public IPv4 দিয়ে UDP ও TCP query চালাও। `203.0.113.10` বদলে নিজের server IP বসাও।
 
 ```bash
-sudo install -d -m 755 /opt/campus-dns-dashboard
-sudo install -m 644 frontend/index.html frontend/dns.js /opt/campus-dns-dashboard/
+SERVER_IP=203.0.113.10
+dig @"$SERVER_IP" campus.test. A +notcp +short
+dig @"$SERVER_IP" library.test. A +tcp +short
 ```
 
-প্রথমবার project site বসালে চালাও। আগের project site থাকলে আপডেটের আগে backup রাখো।
-
-```bash
-sudo install -b -m 644 config/nginx/campus-dns-dashboard.conf /etc/nginx/sites-available/campus-dns-dashboard
-sudo ln -sfn /etc/nginx/sites-available/campus-dns-dashboard /etc/nginx/sites-enabled/campus-dns-dashboard
-sudo nginx -t
-```
-
-Config test সফল হলে চালাও।
-
-```bash
-sudo systemctl enable --now nginx
-sudo systemctl reload nginx
-systemctl is-active named nginx
-```
-
-### Public dashboard খোলো
-
-[Firewall গাইড](../config/README.md#public-mode) অনুযায়ী TCP `8080` চালু করো। Client-এর Terminal-এ আগের মতো `SERVER_IP` সেট করে চালাও।
-
-```bash
-curl -fsSI "http://$SERVER_IP:8080/"
-```
-
-`200 OK` এলে অন্য মেশিনের browser-এ `http://SERVER_IP:8080/` লিখে নিজের public IPv4 বসাও।
-
-Browser-এ **Domain name** থেকে মূল ডোমেইনটি বেছে নাও। **Record type** থেকে `A`, `AAAA`, `CNAME` বা `MX` নিয়ে **Run lookup** চাপো। `CNAME` নিলে পেজ নির্বাচিত ডোমেইনের `www` alias query করে। **Request DNSSEC records** টিক দিলে BIND-এর signature দেখাবে। [Dashboard code guide](../frontend/README.md)
+দুই উত্তরেই বসানো public IPv4 দেখাবে। উত্তর না এলে [Public firewall](../config/README.md#public-mode)-এ UDP ও TCP `53` rule মিলিয়ে নাও।
 
 ### লাইভ রেকর্ড বদলে আবার lookup
 
@@ -283,7 +322,7 @@ Client-এর Terminal-এ চালাও।
 dig @"$SERVER_IP" campus.test. A +short
 ```
 
-Browser-এ `campus.test` ও `A` বেছে আবার **Run lookup** চাপো। নতুন IP `192.0.2.11` দেখবে। সময় থাকলে সদস্য ৪-এর `delv` আবার চালাও।
+একই `dig` query-তে নতুন IP `192.0.2.11` দেখবে। সময় থাকলে সদস্য ৪-এর `delv` আবার চালাও।
 
 ![Zone reload-এর পরে নতুন IP](../docs/images/12-live-reload.png)
 
@@ -297,7 +336,6 @@ Browser-এ `campus.test` ও `A` বেছে আবার **Run lookup** চ�
 |---|---|
 | `named-checkconf` ব্যর্থ | যে ফাইল ও line number দেখায় সেটি ঠিক করে আবার check করো। |
 | `dig` উত্তর পাচ্ছে না | `systemctl status named --no-pager` ও `sudo journalctl -u named -n 30 --no-pager`। |
-| Dashboard-এ HTTP `502` | Server-এ `systemctl status named nginx --no-pager` এবং `sudo tail -n 20 /var/log/nginx/error.log` দেখো। |
 | `delv` validate করছে না | এই সার্ভারের public key দিয়ে `campus-trust.conf` বানিয়েছ কি না আর `RRSIG` আসছে কি না দেখো। |
 | Reload-এর পর পুরোনো IP | চালু zone file, বাড়ানো SOA serial ও `rndc reload campus.test`-এর ফল মিলিয়ে দেখো। |
 
@@ -305,17 +343,6 @@ Browser-এ `campus.test` ও `A` বেছে আবার **Run lookup** চ�
 
 <a name="update-existing"></a>
 
-## আগের Campus DNS Lab থাকলে
+## আগে BIND সেটআপ করা থাকলে
 
-`OS-Project`-এর `main` branch-এ `git pull --ff-only origin main` চালাও। চালু ফাইলের backup রাখো। আগের নিজের রেকর্ড থাকলে নতুন ফাইল পুরোটা কপি করার আগে সেগুলো মিলিয়ে নাও।
-
-- আগের এক-জোন সেটআপে নতুন `db.library.test` কপি করো।
-
-  ```bash
-  sudo install -m 644 config/bind/db.library.test /var/lib/bind/campus-dns/
-  ```
-
-  চালু `/etc/bind/campus-dns.zones.conf`-এ [repo-র library.test block](../config/bind/campus-dns.zones.conf#L10-L17) যোগ করো। জোনটি আগে থেকে থাকলে তার settings মিলিয়ে নাও। একই নামে দ্বিতীয় block যোগ করো না।
-- নতুন zone file-এ public IPv4 বসাও। কোনো বিদ্যমান জোন edit করলে SOA serial বাড়াও। `campus-trust.conf`-এ দুইটি জোনের public key রাখো।
-- পুরোনো project settings থাকলে [public config](../config/README.md) অনুযায়ী project options ও site config আপডেট করো। `sudo named-checkconf -z` ও `sudo nginx -t` সফল হলে `sudo rndc reconfig`, `sudo rndc reload campus.test` ও `sudo systemctl restart nginx` চালাও। আগের `8080` listener-এর ঠিকানা বদলালে restart নতুন socket চালু করে।
-- সদস্য ৫-এর প্রথম command block দিয়ে নতুন HTML ও JavaScript কপি করো। পুরোনো Python dashboard service চালু থাকলে `sudo systemctl disable --now campus-dns-dashboard` দিয়ে বন্ধ করো।
+চালু config ও zone file-এর backup রাখো। সদস্য ২-এর ব্লকের সঙ্গে বর্তমান ফাইল মিলিয়ে শুধু দরকারি লাইন edit করো। একই zone block বা `include` দুইবার রেখো না। Zone record বদলালে serial বাড়াও। `sudo named-checkconf -z` সফল হলে `sudo rndc reconfig` দিয়ে নতুন zone ঘোষণা এবং `sudo rndc reload campus.test` বা `sudo rndc reload library.test` দিয়ে বদলানো রেকর্ড পড়াও।

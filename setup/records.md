@@ -1,6 +1,6 @@
 # চারটি DNS record
 
-ল্যাবের মূল জোন `campus.test` ও `library.test`। Dashboard-এ মূল জোন ও চারটি type-এর একটি বেছে **Run lookup** চাপো। অন্য মেশিনের Terminal থেকে একই query চালাও। উদাহরণের `203.0.113.10` server-এর public IPv4 দিয়ে বদলাও।
+ল্যাবের মূল জোন `campus.test` ও `library.test`। অন্য মেশিনের Terminal থেকে নিচের চারটি DNS query চালাও। উদাহরণের `203.0.113.10` server-এর public IPv4 দিয়ে বদলাও।
 
 | Type | কী কাজ করে | Query | ফল |
 |---|---|---|---|

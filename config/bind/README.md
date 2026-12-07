@@ -14,10 +14,9 @@
 | লাইন | কাজ |
 |---|---|
 | [১–৩](campus-dns.options.conf#L1-L3) | IPv4 interface-এ port `53` শোনে। Public client এই server-এর configured জোন query করতে পারে। |
-| [৫–৬](campus-dns.options.conf#L5-L6) | Nginx-এর জন্য internal DNS-over-HTTP endpoint `8053`। |
-| [৭](campus-dns.options.conf#L7) | Zone transfer বন্ধ। |
-| [৮](campus-dns.options.conf#L8) | Recursion বন্ধ। BIND নিজের configured জোনের authoritative উত্তর দেয়। |
-| [৯](campus-dns.options.conf#L9) | একই রকম অতিরিক্ত UDP response সীমিত করে। [ISC BIND response rate limiting](https://bind9.readthedocs.io/en/v9.18.30/reference.html) |
+| [৫](campus-dns.options.conf#L5) | Zone transfer বন্ধ। |
+| [৬](campus-dns.options.conf#L6) | Recursion বন্ধ। BIND নিজের configured জোনের authoritative উত্তর দেয়। |
+| [৭](campus-dns.options.conf#L7) | একই রকম অতিরিক্ত UDP response সীমিত করে। [ISC BIND response rate limiting](https://bind9.readthedocs.io/en/v9.18.30/reference.html) |
 
 
 ## [campus-dns.zones.conf](campus-dns.zones.conf)

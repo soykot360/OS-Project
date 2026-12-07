@@ -1,6 +1,6 @@
 # Ubuntu-তে Campus DNS Lab — ৫ জনের ৫টি অংশ
 
-Ubuntu 24.04 LTS-এ BIND 9 দিয়ে `campus.test` ও `library.test` জোন চালাব। শিক্ষককে দেখাব BIND কীভাবে zone file থেকে `A`, `AAAA`, `CNAME` ও `MX` উত্তর দেয় এবং DNSSEC signature কীভাবে যাচাই হয়। একটি public Ubuntu server-এ সেটআপ হবে। বাকি সদস্যরা নিজের মেশিন থেকে server-এর public IPv4 দিয়ে DNS ও dashboard পরীক্ষা করবে।
+Ubuntu 26.04 LTS বা 26.10-এ BIND 9 দিয়ে `campus.test` ও `library.test` জোন চালাব। শিক্ষককে দেখাব BIND কীভাবে zone file থেকে `A`, `AAAA`, `CNAME` ও `MX` উত্তর দেয় এবং DNSSEC signature কীভাবে যাচাই হয়। একটি public Ubuntu server-এ সেটআপ হবে। বাকি সদস্যরা নিজের মেশিন থেকে server-এর public IPv4 দিয়ে DNS ও dashboard পরীক্ষা করবে।
 
 | সদস্য | স্তর | কাজ ও শিক্ষককে দেখাবে |
 |---|---|---|
@@ -10,7 +10,7 @@ Ubuntu 24.04 LTS-এ BIND 9 দিয়ে `campus.test` ও `library.test` জ
 | [৪](#dnssec) | **Hard** | BIND-এর `RRSIG`, নিজের public key দিয়ে trust anchor, `delv`-এ `fully validated`। |
 | [৫](#dashboard-install) | **Medium** | Public Nginx dashboard এবং IP বদলে আবার lookup। |
 
-**শুরুর আগে** VPS provider-এর panel থেকে server-এর public IPv4 নাও। SSH দিয়ে Ubuntu server-এ ঢুকে setup করো। প্যাকেজের জন্য ইন্টারনেট ও `sudo` লাগবে। নিচের স্ক্রিনশটগুলো আগের Ubuntu ডেমোর। কিছু ছবিতে পুরোনো file path বা `portal.campus.test` দেখা যায়। বর্তমান কমান্ডে `campus.test` ও `library.test` ব্যবহার করো।
+**শুরুর আগে** VPS provider-এর panel থেকে server-এর public IPv4 নাও। SSH দিয়ে Ubuntu server-এ ঢুকে setup করো। প্যাকেজের জন্য ইন্টারনেট ও `sudo` লাগবে। নিচের স্ক্রিনশটগুলো আগের Ubuntu 24.04 LTS ডেমোর। কিছু ছবিতে পুরোনো file path বা `portal.campus.test` দেখা যায়। বর্তমান কমান্ডে `campus.test` ও `library.test` ব্যবহার করো। একই কমান্ড Ubuntu 24.04 LTS-এও চলে।
 
 ```bash
 hostnamectl --static
@@ -85,14 +85,14 @@ sudo nano /var/lib/bind/campus-dns/db.library.test
 
 দুই ফাইলের `@ IN A` ও `ns1 IN A` লাইনের `192.0.2.10` বদলে server-এর public IPv4 বসাও। নতুন জোন প্রথমবার বসালে serial-এর শুরুর মান ব্যবহার করা যায়। আগে থেকেই চালু জোনে edit করলে serial এক বাড়াও। `2001:db8::10` ও mail host-এর IPv4 ডেমোর নমুনা। বাস্তব public IPv6 বা mail server থাকলে নিজের ঠিকানা বসাও। `Ctrl+O`, `Enter`, `Ctrl+X` দিয়ে সেভ করো।
 
-**Ubuntu-র বিদ্যমান options ফাইলে দুইটি মান বদলাও ও একটি লাইন যোগ করো।**
+**Ubuntu-র বিদ্যমান options ফাইলে তিনটি লাইন মিলিয়ে নাও।**
 
 ```bash
 sudo cp --backup=numbered /etc/bind/named.conf.options /etc/bind/named.conf.options.before-campus-dns
 sudo nano /etc/bind/named.conf.options
 ```
 
-`options { ... };`-এর ভেতরে `dnssec-validation auto;`-কে `no` এবং `listen-on-v6 { any; };`-কে `none` করো। শেষের `};`-এর আগে নিচের `include` লাইনটি যোগ করো। `directory` ও Ubuntu-র অন্য settings রেখে দাও। প্রতিটি directive একবার রাখো।
+Ubuntu 26-এর নতুন config-এ `options` ব্লকের ভেতরে শুধু `directory` থাকলে সেটি রেখে নিচের তিনটি লাইন শেষের `};`-এর আগে যোগ করো। তোমার কপিতে কোনো directive আগে থেকেই সক্রিয় থাকলে সেই লাইন edit করো, যাতে প্রতিটি একবার থাকে। অন্য settings রেখে দাও।
 
 ```conf
     dnssec-validation no;
@@ -201,7 +201,7 @@ delv @"$SERVER_IP" -a campus-trust.conf +root=campus.test. campus.test. A
 delv @"$SERVER_IP" -a campus-trust.conf +root=library.test. library.test. A
 ```
 
-`fully validated` মানে `delv` trust anchor দিয়ে signature যাচাই করেছে। অন্য client-এ যাচাই করতে শুধু public trust file কপি করো। Signing-এর private key BIND সার্ভারে থাকবে। [BIND DNSSEC Guide](https://bind9.readthedocs.io/en/v9.18.41/dnssec-guide.html)
+`fully validated` মানে `delv` trust anchor দিয়ে signature যাচাই করেছে। অন্য client-এ যাচাই করতে শুধু public trust file কপি করো। Signing-এর private key BIND সার্ভারে থাকবে। [BIND DNSSEC Guide](https://bind9.readthedocs.io/en/stable/dnssec-guide.html)
 
 ![delv-এ fully validated](../docs/images/10-dnssec-validation.png)
 

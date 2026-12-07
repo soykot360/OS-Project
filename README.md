@@ -1,6 +1,6 @@
 # Campus DNS Lab
 
-Ubuntu-তে BIND 9 দিয়ে একটি public DNS server সেটআপের OS project। দুইটি মূল ল্যাব ডোমেইন `campus.test` ও `library.test`। ডেমোতে `A`, `AAAA`, `CNAME`, `MX` এবং DNSSEC signature যাচাই দেখানো হবে।
+Ubuntu 26.04 LTS বা 26.10-এ BIND 9 দিয়ে একটি public DNS server সেটআপের OS project। দুইটি মূল ল্যাব ডোমেইন `campus.test` ও `library.test`। ডেমোতে `A`, `AAAA`, `CNAME`, `MX` এবং DNSSEC signature যাচাই দেখানো হবে।
 
 - [পাঁচ সদস্যের কাজ ও ধাপে ধাপে Ubuntu setup](setup/README.md)
 - [Public server ও firewall config](config/README.md)
